@@ -1,0 +1,389 @@
+- generic [active] [ref=f6e1]:
+  - navigation [ref=f6e2]:
+    - generic [ref=f6e3]:
+      - link "RPF2GLB" [ref=f6e4] [cursor=pointer]:
+        - /url: "#"
+      - generic [ref=f6e5]:
+        - link "Features" [ref=f6e6] [cursor=pointer]:
+          - /url: "#features"
+        - link "Workflow" [ref=f6e7] [cursor=pointer]:
+          - /url: "#workflow"
+        - link "Export" [ref=f6e8] [cursor=pointer]:
+          - /url: "#export"
+        - link "How it works" [ref=f6e9] [cursor=pointer]:
+          - /url: "#how"
+      - link "Get started" [ref=f6e10] [cursor=pointer]:
+        - /url: "#start"
+  - banner [ref=f6e11]:
+    - generic [ref=f6e12]:
+      - generic [ref=f6e13]: v0.1.0 · Native Rust · macOS / Windows / Linux
+      - heading "From dlc.rpf to a clean .glb in one click." [level=1] [ref=f6e15]: From dlc.rpf to aclean .glb in one click.
+      - paragraph [ref=f6e16]: A standalone GTA V vehicle viewer and glTF exporter. Open an archive, preview the car with its real textures, fit tuning parts, pick a paint, and export. No OpenIV, and no game install needed for mod archives.
+      - generic [ref=f6e17]:
+        - link "Build from source" [ref=f6e18] [cursor=pointer]:
+          - /url: "#start"
+        - link "See what it does" [ref=f6e21] [cursor=pointer]:
+          - /url: "#features"
+      - paragraph [ref=f6e22]: Opens in Blender · Three.js · Windows 3D Viewer · anything that reads glTF 2.0
+      - generic "RPF2GLB application preview" [ref=f6e23]:
+        - generic [ref=f6e24]: RPF2GLB
+        - generic [ref=f6e30]:
+          - generic [ref=f6e31]: RPF2GLB
+          - generic [ref=f6e34]:
+            - generic [ref=f6e35]: 
+            - text: Open
+          - generic [ref=f6e36]:
+            - generic [ref=f6e37]: 
+            - text: Load keys
+          - generic [ref=f6e38]: vortex ready
+          - generic [ref=f6e40]:
+            - generic [ref=f6e41]: 
+            - text: Export all
+            - generic [ref=f6e42]: "1"
+          - generic [ref=f6e43]:
+            - generic [ref=f6e44]: 
+            - text: Export web .glb
+          - generic [ref=f6e45]: 
+        - generic [ref=f6e47]:
+          - complementary [ref=f6e48]:
+            - generic [ref=f6e49]:
+              - heading "dlc.rpf" [level=5] [ref=f6e50]
+              - generic [ref=f6e51]: 
+            - generic [ref=f6e52]: 1 vehicle · 15 archives · 45 files
+            - generic [ref=f6e53]:
+              - generic [ref=f6e54]: 
+              - text: VEHICLES
+              - generic [ref=f6e55]: "1"
+              - generic [ref=f6e56]: 
+            - generic [ref=f6e57]:
+              - generic [ref=f6e58]: 
+              - text: MODEL LOD
+              - generic [ref=f6e59]: 
+            - generic [ref=f6e60]:
+              - generic [ref=f6e61]: High
+              - generic [ref=f6e62]: Medium
+              - generic [ref=f6e63]: Low
+            - generic [ref=f6e64]: Full in-game model · 175,856 triangles
+            - generic [ref=f6e65]:
+              - generic [ref=f6e66]: 
+              - text: Advanced
+              - generic [ref=f6e67]: 
+            - generic [ref=f6e68]:
+              - generic [ref=f6e69]: 
+              - text: PRESETS
+              - generic [ref=f6e70]: 
+            - generic [ref=f6e71]:
+              - generic [ref=f6e72]: 
+              - text: PAINT
+              - generic [ref=f6e73]: 
+            - generic [ref=f6e74]:
+              - text: Factory
+              - generic [ref=f6e75]: Custom
+            - generic [ref=f6e77]:
+              - text: Primary
+              - generic [ref=f6e78]: Ultra Blue
+            - generic [ref=f6e81]:
+              - text: Secondary
+              - generic [ref=f6e82]: Ultra Blue
+            - generic [ref=f6e85]:
+              - text: Gloss
+              - emphasis [ref=f6e88]: 100%
+            - generic [ref=f6e89]:
+              - text: Metallic
+              - emphasis [ref=f6e92]: 58%
+            - generic [ref=f6e93]: Colours approximate the stock game palette.
+            - generic [ref=f6e94]:
+              - generic [ref=f6e95]: 
+              - text: TUNING
+              - generic [ref=f6e96]: "0"
+              - generic [ref=f6e97]: 
+            - generic [ref=f6e98]:
+              - text: Spoiler
+              - generic [ref=f6e99]: Stock
+            - generic [ref=f6e101]:
+              - text: Side skirts
+              - generic [ref=f6e102]: Stock
+            - generic [ref=f6e104]: All stock
+          - generic [ref=f6e105]:
+            - generic [ref=f6e107]:
+              - generic [ref=f6e108]: 
+              - generic [ref=f6e110]: 
+              - generic [ref=f6e112]: 
+              - generic [ref=f6e114]: =
+              - generic [ref=f6e116]: 
+              - generic [ref=f6e118]: 
+              - generic [ref=f6e121]:
+                - generic [ref=f6e122]: 
+                - text: Studio
+              - generic [ref=f6e123]:
+                - generic [ref=f6e124]: 
+                - text: Rim
+              - generic [ref=f6e126]: 
+            - generic [ref=f6e128]:
+              - heading "vortex" [level=5] [ref=f6e129]
+              - paragraph [ref=f6e130]: 175,856 triangles · 137 parts · High LOD
+          - complementary [ref=f6e131]:
+            - generic [ref=f6e132]:
+              - generic [ref=f6e133]: 
+              - generic [ref=f6e135]: 
+              - generic [ref=f6e137]: 
+              - generic [ref=f6e139]: 
+              - generic [ref=f6e141]: 
+            - heading "21 textures" [level=5] [ref=f6e143]
+            - generic [ref=f6e144]: 13 bound to shaders
+            - generic [ref=f6e145]: Replace with a PNG / JPG, or drop an image onto a card.
+            - generic [ref=f6e148]:
+              - heading "wheel_lod0" [level=6] [ref=f6e149]
+              - paragraph [ref=f6e150]: 512×512 · DXT1
+              - paragraph [ref=f6e151]: vortex.ytd
+              - paragraph [ref=f6e152]: bound to shader
+              - generic [ref=f6e153]:
+                - generic [ref=f6e154]:
+                  - generic [ref=f6e155]: 
+                  - text: Replace
+                - generic [ref=f6e156]:
+                  - generic [ref=f6e157]: 
+                  - text: PNG
+            - generic [ref=f6e160]:
+              - heading "grille" [level=6] [ref=f6e161]
+              - paragraph [ref=f6e162]: 64×64 · DXT5 · alpha
+              - paragraph [ref=f6e163]: vortex.ytd
+              - paragraph [ref=f6e164]: bound to shader
+              - generic [ref=f6e165]:
+                - generic [ref=f6e166]:
+                  - generic [ref=f6e167]: 
+                  - text: Replace
+                - generic [ref=f6e168]:
+                  - generic [ref=f6e169]: 
+                  - text: PNG
+            - generic [ref=f6e172]:
+              - heading "engine" [level=6] [ref=f6e173]
+              - paragraph [ref=f6e174]: 512×512 · DXT1
+              - paragraph [ref=f6e175]: vortex.ytd
+              - paragraph [ref=f6e176]: bound to shader
+              - generic [ref=f6e177]:
+                - generic [ref=f6e178]:
+                  - generic [ref=f6e179]: 
+                  - text: Replace
+                - generic [ref=f6e180]:
+                  - generic [ref=f6e181]: 
+                  - text: PNG
+            - generic [ref=f6e184]:
+              - heading "interior_emissive_lod0" [level=6] [ref=f6e185]
+              - paragraph [ref=f6e186]: 512×512 · DXT5 · alpha
+              - paragraph [ref=f6e187]: vortex.ytd
+              - paragraph [ref=f6e188]: bound to shader
+              - generic [ref=f6e189]:
+                - generic [ref=f6e190]:
+                  - generic [ref=f6e191]: 
+                  - text: Replace
+                - generic [ref=f6e192]:
+                  - generic [ref=f6e193]: 
+                  - text: PNG
+            - generic [ref=f6e196]:
+              - heading "logo" [level=6] [ref=f6e197]
+              - paragraph [ref=f6e198]: 256×128 · DXT5 · alpha
+              - paragraph [ref=f6e199]: vortex.ytd
+              - paragraph [ref=f6e200]: bound to shader
+              - generic [ref=f6e201]:
+                - generic [ref=f6e202]:
+                  - generic [ref=f6e203]: 
+                  - text: Replace
+                - generic [ref=f6e204]:
+                  - generic [ref=f6e205]: 
+                  - text: PNG
+        - generic [ref=f6e206]: "Keys: no keys (OPEN / unencrypted archives) · vortex loaded in 328 ms"
+  - generic [ref=f6e208]:
+    - generic [ref=f6e209]: Features
+    - heading "Everything between the archive and the asset." [level=2] [ref=f6e210]
+    - paragraph [ref=f6e211]: Parsing runs on a background thread and large archives are read from disk on demand, so the UI never freezes.
+    - generic [ref=f6e212]:
+      - generic [ref=f6e213]:
+        - heading "Archives" [level=3] [ref=f6e217]
+        - paragraph [ref=f6e218]:
+          - text: Reads RPF7 and opens nested
+          - code [ref=f6e219]: .rpf
+          - text: files automatically. Unencrypted mod archives work out of the box; for AES / NG archives, load your own key files.
+        - list [ref=f6e220]:
+          - listitem [ref=f6e221]: RPF7
+          - listitem [ref=f6e222]: nested
+          - listitem [ref=f6e223]: AES
+          - listitem [ref=f6e224]: NG
+      - generic [ref=f6e225]:
+        - heading "Vehicles" [level=3] [ref=f6e231]
+        - paragraph [ref=f6e232]:
+          - text: Pairs
+          - code [ref=f6e233]: .yft
+          - text: with
+          - code [ref=f6e234]: .ytd
+          - text: ", parses skeleton, shaders and LODs, instances wheels on every wheel bone, and splits the car into toggleable parts."
+        - list [ref=f6e235]:
+          - listitem [ref=f6e236]: High
+          - listitem [ref=f6e237]: Med
+          - listitem [ref=f6e238]: Low
+          - listitem [ref=f6e239]: per-part
+      - generic [ref=f6e240]:
+        - heading "Textures" [level=3] [ref=f6e246]
+        - paragraph [ref=f6e247]: Decodes texture dictionaries with a per-shader match report. Shared game textures that mods don't ship get sensible stand-in colours instead of flat grey.
+        - list [ref=f6e248]:
+          - listitem [ref=f6e249]: DXT1/3/5
+          - listitem [ref=f6e250]: BC4
+          - listitem [ref=f6e251]: BC5
+          - listitem [ref=f6e252]: BC7
+          - listitem [ref=f6e253]: ARGB8
+      - generic [ref=f6e254]:
+        - heading "Paint" [level=3] [ref=f6e261]
+        - paragraph [ref=f6e262]:
+          - text: Factory colour sets from
+          - code [ref=f6e263]: carvariations.meta
+          - text: ", primary / secondary pickers, all 160 stock colours, plus gloss and metal sliders. Live in the viewport, baked into the export."
+        - list [ref=f6e264]:
+          - listitem [ref=f6e265]: 160 colours
+          - listitem [ref=f6e266]: gloss
+          - listitem [ref=f6e267]: metal
+      - generic [ref=f6e268]:
+        - heading "Tuning" [level=3] [ref=f6e272]
+        - paragraph [ref=f6e273]:
+          - text: Mod kits from
+          - code [ref=f6e274]: carcols.meta
+          - text: with one dropdown per slot. Parts snap to their attach bone, and the stock geometry they replace is removed.
+        - list [ref=f6e275]:
+          - listitem [ref=f6e276]: spoiler
+          - listitem [ref=f6e277]: bumpers
+          - listitem [ref=f6e278]: skirts
+          - listitem [ref=f6e279]: exhaust
+      - generic [ref=f6e280]:
+        - heading "Presets & memory" [level=3] [ref=f6e285]
+        - paragraph [ref=f6e286]: Each car's last setup is remembered between sessions. Save named presets like "Street" or "Track", apply them with a click, or reset to Stock.
+        - list [ref=f6e287]:
+          - listitem [ref=f6e288]: auto-save
+          - listitem [ref=f6e289]: named presets
+          - listitem [ref=f6e290]: stock
+  - generic [ref=f6e292]:
+    - generic [ref=f6e293]: Workflow
+    - heading "Five steps, no conversion chain." [level=2] [ref=f6e294]
+    - generic [ref=f6e295]:
+      - generic [ref=f6e296]:
+        - heading "Open" [level=4] [ref=f6e297]
+        - paragraph [ref=f6e298]:
+          - text: Drag a
+          - code [ref=f6e299]: .rpf
+          - text: onto the window, or pass it on the command line.
+      - generic [ref=f6e300]:
+        - heading "Pick a car" [level=4] [ref=f6e301]
+        - paragraph [ref=f6e302]: Vehicles are detected and tagged automatically.
+      - generic [ref=f6e303]:
+        - heading "Choose LOD" [level=4] [ref=f6e304]
+        - paragraph [ref=f6e305]: High, Med or Low, straight from the fragment.
+      - generic [ref=f6e306]:
+        - heading "Customise" [level=4] [ref=f6e307]
+        - paragraph [ref=f6e308]: Fit tuning parts, set the paint, untick unwanted parts.
+      - generic [ref=f6e309]:
+        - heading "Export" [level=4] [ref=f6e310]
+        - paragraph [ref=f6e311]: One click gives you exactly what's in the viewport.
+  - generic [ref=f6e312]:
+    - generic [ref=f6e313]:
+      - generic [ref=f6e314]:
+        - generic [ref=f6e315]: Export
+        - heading "Validated glTF, ready for the web." [level=2] [ref=f6e316]
+        - paragraph [ref=f6e317]: Every export passes the Khronos glTF validator with 0 errors and 0 warnings. The optimizer's error budget is in millimetres, so pedals, dials and panel gaps keep their shape.
+        - generic [ref=f6e318]:
+          - generic [ref=f6e319]:
+            - generic [ref=f6e320]: 0 / 0
+            - text: validator errors / warnings
+          - generic [ref=f6e321]:
+            - generic [ref=f6e322]: −78%
+            - text: file size with Optimized · Lite
+      - generic [ref=f6e323]:
+        - generic [ref=f6e324]:
+          - generic [ref=f6e325]:
+            - heading "Export .glb" [level=4] [ref=f6e326]
+            - generic [ref=f6e327]: 8.4 MB
+            - paragraph [ref=f6e328]: Lossless mesh · PNG textures
+            - generic [ref=f6e329]: 176k tris
+          - generic [ref=f6e332]:
+            - heading "Optimized · Web" [level=4] [ref=f6e333]
+            - generic [ref=f6e334]: 2.3 MB
+            - paragraph [ref=f6e335]: < 0.5 mm deviation · WebP q90, ≤ 2048 px
+            - generic [ref=f6e336]: 154k tris
+          - generic [ref=f6e339]:
+            - heading "Optimized · Lite" [level=4] [ref=f6e340]
+            - generic [ref=f6e341]: 1.8 MB
+            - paragraph [ref=f6e342]: ≤ 1.5 mm deviation · WebP q82, ≤ 1024 px
+            - generic [ref=f6e343]: 107k tris
+        - paragraph [ref=f6e346]:
+          - text: Typical results on a real vehicle. Uses
+          - code [ref=f6e347]: KHR_mesh_quantization
+          - text: ","
+          - code [ref=f6e348]: EXT_meshopt_compression
+          - text: and
+          - code [ref=f6e349]: EXT_texture_webp
+          - text: . Glass and parts under 300 triangles are never simplified.
+    - generic [ref=f6e350]: "import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('adder.web.glb'); scene.add(gltf.scene); // Doors, bonnet, boot and wheels pivot on their real hinges and axles gltf.scene.getObjectByName('wheel_lf').rotation.y = 0.4; // steer // Ready-made clips: WheelsSpin, DoorsOpen, HoodOpen, TrunkOpen"
+  - generic [ref=f6e353]:
+    - generic [ref=f6e354]: How it works
+    - heading "A from-scratch RAGE pipeline in Rust." [level=2] [ref=f6e355]
+    - paragraph [ref=f6e356]: A bounds-checked virtual reader translates in-resource pointers, so malformed mods produce errors instead of crashes.
+    - generic [ref=f6e357]:
+      - generic [ref=f6e358]:
+        - text: 01 · rpf.rs
+        - heading "RPF7" [level=4] [ref=f6e359]
+        - paragraph [ref=f6e360]: Entry table, 512-byte blocks, raw deflate, nested archives.
+      - generic [ref=f6e361]:
+        - text: 02 · rsc7.rs
+        - heading "RSC7" [level=4] [ref=f6e362]
+        - paragraph [ref=f6e363]: Page flags, system and graphics segments, pointer translation.
+      - generic [ref=f6e364]:
+        - text: 03 · yft / ytd
+        - heading "Decode" [level=4] [ref=f6e365]
+        - paragraph [ref=f6e366]: Skeleton, geometry, LODs, wheels; BCn → RGBA8.
+      - generic [ref=f6e367]:
+        - text: 04 · scene.rs
+        - heading "Scene" [level=4] [ref=f6e368]
+        - paragraph [ref=f6e369]: Z-up → Y-up, parts, materials, paint, tuning.
+      - generic [ref=f6e370]:
+        - text: 05 · glb.rs
+        - heading ".glb" [level=4] [ref=f6e371]
+        - paragraph [ref=f6e372]: gltf-json writer, aligned PNG / WebP in the BIN chunk.
+  - generic [ref=f6e374]:
+    - generic [ref=f6e375]:
+      - generic [ref=f6e376]: Get started
+      - heading "Build it in a minute." [level=2] [ref=f6e377]
+      - paragraph [ref=f6e378]:
+        - text: You need the Rust toolchain from
+        - link "rustup.rs" [ref=f6e379] [cursor=pointer]:
+          - /url: https://rustup.rs
+        - text: . No game files handy? Generate a synthetic test archive and try it right away.
+      - generic [ref=f6e380]:
+        - generic [ref=f6e381]:
+          - generic [ref=f6e382]: Read-only
+          - generic [ref=f6e383]:
+            - text: Never modifies your
+            - code [ref=f6e384]: .rpf
+            - text: files or the game
+        - generic [ref=f6e385]:
+          - generic [ref=f6e386]: MIT
+          - text: The core is a plain library crate you can reuse
+    - generic [ref=f6e387]:
+      - tablist [ref=f6e388]:
+        - button "Run" [ref=f6e389] [cursor=pointer]
+        - button "Demo archive" [ref=f6e390] [cursor=pointer]
+        - button "macOS app" [ref=f6e391] [cursor=pointer]
+        - button "Headless" [ref=f6e392] [cursor=pointer]
+      - generic [ref=f6e393]:
+        - button "Copy" [ref=f6e394] [cursor=pointer]
+        - generic [ref=f6e395]: "cd rpf2glb-ui cargo run --release # or open an archive directly cargo run --release -- path/to/dlc.rpf"
+  - generic [ref=f6e397]:
+    - heading "Your cars, in every engine." [level=2] [ref=f6e398]
+    - paragraph [ref=f6e399]: "Blender, Three.js, Godot, Unity: if it reads glTF 2.0, it reads RPF2GLB."
+    - link "Get started" [ref=f6e400] [cursor=pointer]:
+      - /url: "#start"
+  - contentinfo [ref=f6e401]:
+    - generic [ref=f6e402]:
+      - generic [ref=f6e403]:
+        - text: RPF2GLB
+        - generic [ref=f6e404]: © 2026 John Mark Navarro · MIT
+      - paragraph [ref=f6e405]:
+        - text: RPF2GLB is an unofficial fan tool and is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.
+        - emphasis [ref=f6e406]: Grand Theft Auto
+        - text: is a trademark of its owners. Key files are not included. Only use it with content you have the right to use.

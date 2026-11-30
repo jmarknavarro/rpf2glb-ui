@@ -1,0 +1,56 @@
+[package]
+name = "rpf2glb-ui"
+version = "0.1.0"
+edition = "2021"
+authors = ["John Mark Navarro"]
+description = "RPF2GLB: standalone GTA V dlc.rpf vehicle (.yft/.ytd) viewer and glTF 2.0 (.glb) exporter"
+license = "MIT"
+
+[lib]
+name = "rpf2glb"
+path = "src/lib.rs"
+
+[[bin]]
+name = "RPF2GLB"
+path = "src/main.rs"
+
+[dependencies]
+# GUI & windowing
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "accesskit", "wayland", "x11", "persistence"] }
+rfd = "0.18"
+# 3D viewport (shares eframe's glow context)
+three-d = { version = "0.19", default-features = false }
+glow = "0.17"
+# Binary parsing & decompression & crypto
+byteorder = "1.5"
+bytemuck = { version = "1.19", features = ["derive"] }
+flate2 = "1.1"
+aes = "0.8"
+ecb = "0.1"
+# Textures & GLB
+bcndecode = "0.2"
+bcdec_rs = "0.2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tga", "bmp"] }
+glam = "0.30"
+gltf-json = { version = "1.4", features = ["names"] }
+# Errors & threading
+anyhow = "1.0"
+thiserror = "2.0"
+crossbeam-channel = "0.5"
+# Tune/preset persistence
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+meshopt = "0.7.0"
+webp = { version = "0.3.1", default-features = false }
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# The app's own hot loops (viewport picking, mesh building, parsing) are ~25x slower at
+# opt-level 0, enough to drop the 3D view below 20 fps on 700k-triangle cars in `cargo run`.
+[profile.dev]
+opt-level = 1
+
+# build.rs embeds the Windows .exe icon + version info (only when targeting Windows).
+[build-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }

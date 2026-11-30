@@ -1,0 +1,14 @@
+# Windows cross-build from macOS/Linux (needs mingw-w64: `brew install mingw-w64`).
+# scripts/build-windows.sh -> target/x86_64-pc-windows-gnu/release/RPF2GLB.exe
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-gcc"
+ar = "x86_64-w64-mingw32-ar"
+# Static C/C++ runtime so the .exe needs no MinGW DLLs. meshopt's build script hard-codes a
+# dynamic `-lstdc++`; target/win-static (made by scripts/build-windows.sh) holds only the static
+# archives and is searched first, so that link resolves to libstdc++.a.
+rustflags = ["-C", "target-feature=+crt-static", "-L", "native=target/win-static", "-C", "link-arg=-static-libgcc", "-C", "link-arg=-static"]
+
+[env]
+CC_x86_64_pc_windows_gnu = "x86_64-w64-mingw32-gcc"
+CXX_x86_64_pc_windows_gnu = "x86_64-w64-mingw32-g++"
+AR_x86_64_pc_windows_gnu = "x86_64-w64-mingw32-ar"
