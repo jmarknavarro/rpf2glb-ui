@@ -198,7 +198,7 @@ src/
    ├─ glb.rs        glTF 2.0 binary writer
    └─ testkit.rs    synthetic RPF / RSC7 / YTD / YFT builders for tests
 tests/pipeline.rs   integration tests
-examples/           make_demo_rpf, convert, plus debugging dump tools
+examples/           make_demo_rpf, convert, make_icon, dump (debugging)
 ```
 
 The core is a plain library crate, so you can use it from your own tools:

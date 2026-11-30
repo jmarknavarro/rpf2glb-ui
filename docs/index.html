@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RPF2GLB · GTA V vehicle viewer &amp; glTF exporter</title>
-<meta name="description" content="Open a dlc.rpf, preview the car with real textures, fit tuning parts, pick a paint, and export a clean .glb. Native Rust, no OpenIV.">
+<title>RPF2GLB · GTA V vehicle, weapon &amp; ped viewer and glTF exporter</title>
+<meta name="description" content="Open a dlc.rpf, preview vehicles, weapons and peds with real textures, fit tuning parts, attachments or outfits, and export a clean .glb. Native Rust, no OpenIV.">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,7 +44,11 @@
   .hero{position:relative;padding:96px 0 40px;text-align:center}
   .hero::before{content:"";position:absolute;inset:-200px 0 auto;height:700px;background:radial-gradient(600px 340px at 50% 30%,rgba(236,72,153,.18),transparent 70%),radial-gradient(400px 260px at 70% 20%,rgba(139,92,246,.16),transparent 70%),radial-gradient(400px 260px at 30% 25%,rgba(251,146,60,.12),transparent 70%);pointer-events:none;z-index:-1}
   .pill{display:inline-flex;gap:8px;align-items:center;padding:6px 14px;border:1px solid var(--line2);border-radius:999px;font-size:13px;color:var(--muted);background:rgba(22,22,30,.6)}
-  .pill b{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 10px #22c55e}
+  .pill{padding:5px 14px 5px 5px;transition:border-color .2s,color .2s}
+  .pill:hover{border-color:#4a3a6e;color:var(--text)}
+  .pill em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:var(--grad);padding:3px 9px;border-radius:999px}
+  .pill .fa-solid{font-size:11px;transition:transform .2s}
+  .pill:hover .fa-solid{transform:translateX(3px)}
   h1{font-size:clamp(40px,6.4vw,76px);line-height:1.02;letter-spacing:-.035em;font-weight:700;margin:22px auto 20px;max-width:900px}
   .lede{font-size:clamp(17px,2vw,20px);color:var(--muted);max-width:640px;margin:0 auto 34px}
   .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
@@ -151,6 +155,17 @@
   .card ul{list-style:none;margin-top:14px;display:flex;flex-wrap:wrap;gap:6px}
   .card li{font-size:11.5px;font-family:"JetBrains Mono",monospace;padding:3px 8px;border-radius:6px;background:#1e1e28;color:var(--muted)}
 
+  .kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:56px}
+  .kind{position:relative;padding:30px 28px 26px;border-radius:20px;background:linear-gradient(180deg,#18181f,#121218);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+  .kind::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:var(--grad)}
+  .kind::after{content:"";position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(rgba(236,72,153,.14),transparent 70%)}
+  .kind-ico{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-size:22px;color:#fff;background:var(--grad);box-shadow:0 10px 30px -10px rgba(236,72,153,.7);margin-bottom:20px}
+  .kind h3{font-size:24px;letter-spacing:-.02em;margin-bottom:10px}
+  .kind p{color:var(--muted);font-size:15px;flex:1}
+  .kind ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 18px}
+  .kind li{font-size:11.5px;font-family:"JetBrains Mono",monospace;padding:3px 8px;border-radius:6px;background:#1e1e28;color:var(--muted)}
+  .kind-panel{display:inline-flex;align-self:flex-start;align-items:center;gap:8px;font-size:12.5px;padding:6px 12px;border-radius:9px;background:#282042;border:1px solid #564096;color:#c8b4ff}
+  @media (max-width:960px){.kinds{grid-template-columns:1fr}}
   /* steps */
   .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-top:56px;counter-reset:s;position:relative}
   .steps::before{content:"";position:absolute;top:21px;left:10%;right:10%;height:2px;background:var(--grad);opacity:.35}
@@ -186,14 +201,24 @@
   .node p{font-size:13px;color:var(--muted)}
 
   /* quickstart */
-  .tabs{display:flex;gap:6px;margin-bottom:12px}
-  .tab{font-size:13px;padding:7px 14px;border-radius:9px;border:1px solid var(--line);color:var(--muted);cursor:pointer;background:none;font-family:inherit}
-  .tab.on{background:var(--card);color:var(--text);border-color:var(--line2)}
-  .codebox{position:relative}
-  .copy{position:absolute;top:12px;right:12px;font:500 12px "Space Grotesk";padding:6px 12px;border-radius:8px;border:1px solid var(--line2);background:#181820;color:var(--muted);cursor:pointer}
-  .copy:hover{color:var(--text)}
-  .panel{display:none}.panel.on{display:block}
 
+  .dl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px}
+  .dl{position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:30px 26px 24px;border-radius:20px;background:var(--card);border:1px solid var(--line);transition:transform .2s,border-color .2s,box-shadow .2s}
+  .dl:hover{transform:translateY(-3px);border-color:var(--line2)}
+  .dl>.fa-brands{font-size:34px;margin-bottom:18px;color:var(--text)}
+  .dl h3{font-size:20px;letter-spacing:-.01em;margin-bottom:4px}
+  .dl p{color:var(--muted);font-size:14px;margin-bottom:22px}
+  .dl-btn{margin-top:auto;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;border:1px solid var(--line2);color:var(--text);transition:background .2s}
+  .dl:hover .dl-btn{background:#1e1e28}
+  .dl .rec{display:none;position:absolute;top:16px;right:16px;font-size:11px;font-weight:600;letter-spacing:.04em;padding:4px 10px;border-radius:999px;background:rgba(236,72,153,.14);color:#f9a8d4}
+  .dl.is-rec{border-color:transparent;background-image:linear-gradient(var(--card),var(--card)),var(--grad);background-origin:border-box;background-clip:padding-box,border-box;box-shadow:0 20px 60px -30px rgba(236,72,153,.6)}
+  .dl.is-rec .rec{display:block}
+  .dl.is-rec .dl-btn{background:var(--grad);border-color:transparent;color:#fff}
+  .dl-notes{margin-top:28px;display:grid;gap:10px;max-width:860px}
+  .dl-notes p{font-size:13.5px;color:var(--muted);position:relative;padding-left:24px}
+  .dl-notes .fa-solid,.dl-notes .fa-brands{color:var(--pink);position:absolute;left:0;top:4px}
+  .dl-notes b{color:var(--text);font-weight:600;margin-right:6px}
+  @media (max-width:960px){.dl-grid{grid-template-columns:1fr}}
   .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:40px}
   .fact{padding:22px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
   .fact b{display:block;font-size:30px;letter-spacing:-.02em}
@@ -232,7 +257,6 @@
     .step h4{align-self:end;margin:0}
     pre{font-size:12px;padding:18px}
     .facts{gap:12px}.fact{padding:18px}.fact b{font-size:24px}
-    .tabs{flex-wrap:wrap}
     .a-body{height:280px;padding:8px 10px 4px}.a-head{padding:10px}.a-tools span.t{display:none}.a-foot{padding:7px 12px}
   }
   @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
@@ -245,27 +269,28 @@
   <div class="wrap">
     <a class="brand" href="#"><img src="icon.png" alt="">RPF2GLB</a>
     <div class="links">
+      <a href="#assets">Assets</a>
       <a href="#features">Features</a>
       <a href="#workflow">Workflow</a>
       <a href="#export">Export</a>
       <a href="#how">How it works</a>
     </div>
-    <a class="btn btn-primary" href="#start">Get started</a>
+    <a class="btn btn-primary" href="#download">Download</a>
   </div>
 </nav>
 
 <header class="hero">
   <div class="wrap">
-    <span class="pill"><b></b>v0.1.0 · Native Rust · macOS / Windows / Linux</span>
+    <a class="pill" href="#assets"><em>New</em>Weapons &amp; peds support<i class="fa-solid fa-arrow-right"></i></a>
     <h1>From <span class="mono">dlc.rpf</span> to a<br><span class="grad-text">clean .glb</span> in one click.</h1>
-    <p class="lede">A standalone GTA V vehicle viewer and glTF exporter. Open an archive, preview the car with its real textures, fit tuning parts, pick a paint, and export. No OpenIV, and no game install needed for mod archives.</p>
+    <p class="lede">A standalone GTA V viewer and glTF exporter for <b style="color:var(--text);font-weight:500">vehicles, weapons and peds</b>. Open an archive, preview the model with its real textures, fit tuning parts, attachments or an outfit, and export. No OpenIV, and no game install needed for mod archives.</p>
     <div class="cta">
-      <a class="btn btn-primary" href="#start">
+      <a class="btn btn-primary" id="hero-dl" href="#download">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg>
-        Build from source</a>
+        <span>Download</span></a>
       <a class="btn btn-ghost" href="#features">See what it does</a>
     </div>
-    <p class="hero-meta">Opens in Blender · Three.js · Windows 3D Viewer · anything that reads glTF 2.0</p>
+    <p class="hero-meta">Windows · macOS Apple Silicon · macOS Intel &nbsp;·&nbsp; Opens in Blender · Three.js · Windows 3D Viewer · anything that reads glTF 2.0</p>
 
     <div class="mock" aria-label="RPF2GLB application preview">
       <div class="mock-bar"><div class="dots"><i></i><i></i><i></i></div><b>RPF2GLB</b></div>
@@ -273,20 +298,21 @@
         <div class="a-logo"><i></i><b style="font-weight:400">RPF2<span>GLB</span></b></div>
         <span class="a-pill hide-s"><i class="fa-solid fa-folder-open"></i>Open</span>
         <span class="a-pill hide-s"><i class="fa-solid fa-key"></i>Load keys</span>
-        <div class="a-status"><i></i>vortex ready</div>
-        <span class="a-pill hide-s"><i class="fa-solid fa-layer-group"></i>Export all <span class="n">1</span></span>
+        <div class="a-status"><i></i>skyline ready</div>
+        <span class="a-pill hide-s"><i class="fa-solid fa-layer-group"></i>Export all <span class="n">4</span></span>
         <span class="a-pill a-go"><i class="fa-solid fa-file-export"></i>Export web .glb</span>
         <span class="a-pill a-chev"><i class="fa-solid fa-chevron-down"></i></span>
       </div>
       <div class="a-body">
         <aside class="a-card a-left">
           <div class="a-title"><h5>dlc.rpf</h5><i class="fa-solid fa-table-columns"></i></div>
-          <div class="a-sub">1 vehicle · 15 archives · 45 files</div>
+          <div class="a-sub">1 vehicle · 2 weapons · 1 ped · 45 files</div>
           <div class="a-sec"><i class="fa-solid fa-car"></i>VEHICLES <span class="cnt">1</span><i class="fa-solid fa-chevron-right"></i></div>
+          <div class="a-sec"><i class="fa-solid fa-crosshairs"></i>WEAPONS <span class="cnt">2</span><i class="fa-solid fa-chevron-right"></i></div>
+          <div class="a-sec"><i class="fa-solid fa-person"></i>PEDS <span class="cnt">1</span><i class="fa-solid fa-chevron-right"></i></div>
           <div class="a-sec"><i class="fa-solid fa-gauge"></i>MODEL LOD<i class="fa-solid fa-chevron-down"></i></div>
           <div class="a-seg"><span class="on">High</span><span>Medium</span><span>Low</span></div>
           <div class="a-note">Full in-game model · 175,856 triangles</div>
-          <div class="a-adv"><i class="fa-solid fa-gear"></i>Advanced<i class="fa-solid fa-chevron-right"></i></div>
           <div class="a-sec"><i class="fa-solid fa-bookmark"></i>PRESETS<i class="fa-solid fa-chevron-right"></i></div>
           <div class="a-sec"><i class="fa-solid fa-palette"></i>PAINT<i class="fa-solid fa-chevron-down"></i></div>
           <div class="a-row">Factory<div class="a-dd"><span>Custom</span></div></div>
@@ -297,8 +323,6 @@
           <div class="a-tiny">Colours approximate the stock game palette.</div>
           <div class="a-sec"><i class="fa-solid fa-wrench"></i>TUNING <span class="cnt">0</span><i class="fa-solid fa-chevron-down"></i></div>
           <div class="a-row">Spoiler<div class="a-dd"><span>Stock</span></div></div>
-          <div class="a-row">Side skirts<div class="a-dd"><span>Stock</span></div></div>
-          <div class="a-tiny">All stock</div>
         </aside>
 
         <div class="a-card viewport">
@@ -336,7 +360,7 @@
             <circle cx="490" cy="180" r="38" fill="#0b0b0f"/><circle cx="490" cy="180" r="25" fill="#3a3b45" stroke="#9a9cab" stroke-width="2"/>
             <g stroke="#b8bac6" stroke-width="4" stroke-linecap="round"><path d="M160 158v14M160 188v14M138 180h14M168 180h14"/><path d="M490 158v14M490 188v14M468 180h14M498 180h14"/></g>
           </svg>
-          <div class="a-cap"><h5>vortex</h5><p>175,856 triangles · 137 parts · High LOD</p></div>
+          <div class="a-cap"><h5>skyline</h5><p>175,856 triangles · 137 parts · High LOD</p></div>
         </div>
 
         <aside class="a-card a-insp">
@@ -352,37 +376,69 @@
           <div class="a-tiny">Replace with a PNG / JPG, or drop an image onto a card.</div>
             <div class="a-tex">
               <i class="a-th" style="background:radial-gradient(circle at 45% 40%,#d9d9de 0 10%,#7b2430 11% 17%,#2a2a30 18% 30%,#b59a9e 31% 100%)"></i>
-              <div><h6>wheel_lod0</h6><p>512×512 · DXT1</p><p>vortex.ytd</p><p class="ok">bound to shader</p>
+              <div><h6>wheel_lod0</h6><p>512×512 · DXT1</p><p>skyline.ytd</p><p class="ok">bound to shader</p>
                 <div class="a-btns"><span><i class="fa-solid fa-upload"></i>Replace</span><span><i class="fa-solid fa-download"></i>PNG</span></div></div>
             </div>
             <div class="a-tex">
               <i class="a-th" style="background:repeating-linear-gradient(45deg,#0d0d10 0 5px,#1b1b20 5px 7px),#111"></i>
-              <div><h6>grille</h6><p>64×64 · DXT5 · alpha</p><p>vortex.ytd</p><p class="ok">bound to shader</p>
+              <div><h6>grille</h6><p>64×64 · DXT5 · alpha</p><p>skyline.ytd</p><p class="ok">bound to shader</p>
                 <div class="a-btns"><span><i class="fa-solid fa-upload"></i>Replace</span><span><i class="fa-solid fa-download"></i>PNG</span></div></div>
             </div>
             <div class="a-tex">
               <i class="a-th" style="background:radial-gradient(circle at 60% 45%,#c81e3a 0 14%,transparent 15%),repeating-radial-gradient(circle at 40% 60%,#3a3a40 0 3px,#0e0e12 3px 7px)"></i>
-              <div><h6>engine</h6><p>512×512 · DXT1</p><p>vortex.ytd</p><p class="ok">bound to shader</p>
+              <div><h6>engine</h6><p>512×512 · DXT1</p><p>skyline.ytd</p><p class="ok">bound to shader</p>
                 <div class="a-btns"><span><i class="fa-solid fa-upload"></i>Replace</span><span><i class="fa-solid fa-download"></i>PNG</span></div></div>
             </div>
             <div class="a-tex">
               <i class="a-th" style="background:radial-gradient(#ef4444 1px,transparent 1.6px) 0 0/7px 7px,radial-gradient(#60a5fa 1px,transparent 1.6px) 3px 4px/11px 9px,#08080b"></i>
-              <div><h6>interior_emissive_lod0</h6><p>512×512 · DXT5 · alpha</p><p>vortex.ytd</p><p class="ok">bound to shader</p>
+              <div><h6>interior_emissive_lod0</h6><p>512×512 · DXT5 · alpha</p><p>skyline.ytd</p><p class="ok">bound to shader</p>
                 <div class="a-btns"><span><i class="fa-solid fa-upload"></i>Replace</span><span><i class="fa-solid fa-download"></i>PNG</span></div></div>
             </div>
             <div class="a-tex">
               <i class="a-th" style="background:linear-gradient(135deg,#f4f4f5 0 30%,#dc2626 30% 45%,#f4f4f5 45%)"></i>
-              <div><h6>logo</h6><p>256×128 · DXT5 · alpha</p><p>vortex.ytd</p><p class="ok">bound to shader</p>
+              <div><h6>logo</h6><p>256×128 · DXT5 · alpha</p><p>skyline.ytd</p><p class="ok">bound to shader</p>
                 <div class="a-btns"><span><i class="fa-solid fa-upload"></i>Replace</span><span><i class="fa-solid fa-download"></i>PNG</span></div></div>
             </div>
         </aside>
       </div>
-      <div class="a-foot">Keys: no keys (OPEN / unencrypted archives) &nbsp;·&nbsp; <b>vortex loaded in 328 ms</b></div>
+      <div class="a-foot">Keys: no keys (OPEN / unencrypted archives) &nbsp;·&nbsp; <b>skyline loaded in 328 ms</b></div>
     </div>
   </div>
 </header>
 
-<section id="features">
+<section id="assets">
+  <div class="wrap">
+    <div class="eyebrow grad-text reveal">Assets</div>
+    <h2 class="reveal" style="max-width:900px">Cars, guns and characters. One tool.</h2>
+    <p class="sub reveal">Everything in the archive is detected and listed by kind. Pick one and the sidebar adapts: Tuning for vehicles, Attachments for weapons, Outfit for peds.</p>
+    <div class="kinds">
+      <div class="kind reveal">
+        <div class="kind-ico"><i class="fa-solid fa-car"></i></div>
+        <h3>Vehicles</h3>
+        <p>Pairs <code>.yft</code> with <code>.ytd</code> / <code>+hi.ytd</code>, reads skeleton, shaders and LODs, instances wheels on every wheel bone and splits the car into toggleable parts. Paint and <code>carcols.meta</code> tuning included.</p>
+        <ul><li>.yft</li><li>High / Med / Low</li><li>paint</li><li>tuning</li></ul>
+        <div class="kind-panel"><i class="fa-solid fa-wrench"></i>Tuning</div>
+      </div>
+      <div class="kind reveal">
+        <div class="kind-ico"><i class="fa-solid fa-crosshairs"></i></div>
+        <h3>Weapons</h3>
+        <p>Groups <code>w_*.ydr</code> drawables with their <code>_hi</code> models and textures. Magazines, scopes and suppressors from <code>weapons.meta</code> snap to their <code>WAP*</code> bones, with the game's defaults fitted. Palette tints are baked so exports look like the game.</p>
+        <ul><li>.ydr</li><li>attachments</li><li>weapons.meta</li><li>tint bake</li></ul>
+        <div class="kind-panel"><i class="fa-solid fa-crosshairs"></i>Attachments</div>
+      </div>
+      <div class="kind reveal">
+        <div class="kind-ico"><i class="fa-solid fa-person"></i></div>
+        <h3>Peds</h3>
+        <p>Players and NPCs: a <code>.yft</code> skeleton plus <code>.ydd</code> component variations, streamed or packed. Choose head, torso, legs and more per slot; the right per-variation diffuse texture is picked like the game does.</p>
+        <ul><li>.ydd</li><li>components</li><li>variations</li><li>player / NPC</li></ul>
+        <div class="kind-panel"><i class="fa-solid fa-person"></i>Outfit</div>
+      </div>
+    </div>
+    <p class="note reveal" style="margin-top:18px">Ped exports are static meshes in their default pose; skin weights and animation aren't written yet.</p>
+  </div>
+</section>
+
+<section id="features" style="padding-top:20px">
   <div class="wrap">
     <div class="eyebrow grad-text reveal">Features</div>
     <h2 class="reveal">Everything between the archive and the asset.</h2>
@@ -396,10 +452,10 @@
         <ul><li>RPF7</li><li>nested</li><li>AES</li><li>NG</li></ul>
       </div>
       <div class="card reveal">
-        <div class="ico"><svg viewBox="0 0 24 24"><path d="M5 17h14M3 13l2-6h14l2 6v4H3z"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg></div>
-        <h3>Vehicles</h3>
-        <p>Pairs <code>.yft</code> with <code>.ytd</code>, parses skeleton, shaders and LODs, instances wheels on every wheel bone, and splits the car into toggleable parts.</p>
-        <ul><li>High</li><li>Med</li><li>Low</li><li>per-part</li></ul>
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg></div>
+        <h3>Import &amp; add-ons</h3>
+        <p>Open any <code>.glb</code> / <code>.gltf</code> to view and re-export it. Drop a loose <code>.ydr</code> to fit custom wheels or a <code>.ytd</code> to apply a vinyl or texture pack.</p>
+        <ul><li>.glb</li><li>.gltf</li><li>wheels .ydr</li><li>vinyl .ytd</li></ul>
       </div>
       <div class="card reveal">
         <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></div>
@@ -422,7 +478,7 @@
       <div class="card reveal">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></div>
         <h3>Presets &amp; memory</h3>
-        <p>Each car's last setup is remembered between sessions. Save named presets like "Street" or "Track", apply them with a click, or reset to Stock.</p>
+        <p>Each model's last setup is remembered between sessions. Save named presets like "Street" or "Track", apply them with a click, or reset to Stock.</p>
         <ul><li>auto-save</li><li>named presets</li><li>stock</li></ul>
       </div>
     </div>
@@ -435,9 +491,9 @@
     <h2 class="reveal">Five steps, no conversion chain.</h2>
     <div class="steps">
       <div class="step reveal"><h4>Open</h4><p>Drag a <code>.rpf</code> onto the window, or pass it on the command line.</p></div>
-      <div class="step reveal"><h4>Pick a car</h4><p>Vehicles are detected and tagged automatically.</p></div>
+      <div class="step reveal"><h4>Pick a model</h4><p>Vehicles, weapons and peds are detected and tagged automatically.</p></div>
       <div class="step reveal"><h4>Choose LOD</h4><p>High, Med or Low, straight from the fragment.</p></div>
-      <div class="step reveal"><h4>Customise</h4><p>Fit tuning parts, set the paint, untick unwanted parts.</p></div>
+      <div class="step reveal"><h4>Customise</h4><p>Fit tuning parts, attachments or an outfit; set the paint; untick unwanted parts.</p></div>
       <div class="step reveal"><h4>Export</h4><p>One click gives you exactly what's in the viewport.</p></div>
     </div>
   </div>
@@ -497,46 +553,46 @@ gltf.scene.<span class="f">getObjectByName</span>(<span class="s">'wheel_lf'</sp
     <div class="pipe">
       <div class="node reveal"><span class="mono">01 · rpf.rs</span><h4>RPF7</h4><p>Entry table, 512-byte blocks, raw deflate, nested archives.</p></div>
       <div class="node reveal"><span class="mono">02 · rsc7.rs</span><h4>RSC7</h4><p>Page flags, system and graphics segments, pointer translation.</p></div>
-      <div class="node reveal"><span class="mono">03 · yft / ytd</span><h4>Decode</h4><p>Skeleton, geometry, LODs, wheels; BCn → RGBA8.</p></div>
+      <div class="node reveal"><span class="mono">03 · yft / ydr / ydd</span><h4>Decode</h4><p>Skeletons, drawables, LODs, components; BCn → RGBA8.</p></div>
       <div class="node reveal"><span class="mono">04 · scene.rs</span><h4>Scene</h4><p>Z-up → Y-up, parts, materials, paint, tuning.</p></div>
       <div class="node reveal"><span class="mono">05 · glb.rs</span><h4>.glb</h4><p>gltf-json writer, aligned PNG / WebP in the BIN chunk.</p></div>
     </div>
   </div>
 </section>
 
-<section id="start" style="padding-top:20px">
-  <div class="wrap split" style="align-items:start">
-    <div>
-      <div class="eyebrow grad-text reveal">Get started</div>
-      <h2 class="reveal">Build it in a minute.</h2>
-      <p class="sub reveal">You need the Rust toolchain from <a href="https://rustup.rs" class="grad-text">rustup.rs</a>. No game files handy? Generate a synthetic test archive and try it right away.</p>
-      <div class="facts" style="grid-template-columns:1fr 1fr">
-        <div class="fact reveal"><b>Read-only</b><span>Never modifies your <code>.rpf</code> files or the game</span></div>
-        <div class="fact reveal"><b>MIT</b><span>The core is a plain library crate you can reuse</span></div>
-      </div>
+<section id="download" style="padding-top:20px">
+  <div class="wrap">
+    <div class="eyebrow grad-text reveal">Download</div>
+    <h2 class="reveal">Get RPF2GLB.</h2>
+    <p class="sub reveal">Version 1.0.0. No game files needed. Pick your system below.</p>
+    <div class="dl-grid">
+      <a class="dl reveal" data-os="win" href="https://github.com/OWNER/REPO/releases/download/v1.0.0/RPF2GLB-1.0.0-windows-x64.exe">
+        <span class="rec">Recommended for you</span>
+        <i class="fa-brands fa-windows"></i>
+        <h3>Windows</h3>
+        <p>Windows 10 / 11 · 64-bit · portable .exe · 29.5 MB</p>
+        <span class="dl-btn"><i class="fa-solid fa-download"></i>Download for Windows</span>
+      </a>
+      <a class="dl reveal" data-os="mac-arm" href="https://github.com/OWNER/REPO/releases/download/v1.0.0/RPF2GLB-1.0.0-macos-arm64.dmg">
+        <span class="rec">Recommended for you</span>
+        <i class="fa-brands fa-apple"></i>
+        <h3>macOS · Apple Silicon</h3>
+        <p>M1 and later · macOS 11+ · .dmg · 6.0 MB</p>
+        <span class="dl-btn"><i class="fa-solid fa-download"></i>Download for Apple Silicon</span>
+      </a>
+      <a class="dl reveal" data-os="mac-intel" href="https://github.com/OWNER/REPO/releases/download/v1.0.0/RPF2GLB-1.0.0-macos-x86_64.dmg">
+        <span class="rec">Recommended for you</span>
+        <i class="fa-brands fa-apple"></i>
+        <h3>macOS · Intel</h3>
+        <p>Intel processor · macOS 11+ · .dmg · 6.6 MB</p>
+        <span class="dl-btn"><i class="fa-solid fa-download"></i>Download for Intel Mac</span>
+      </a>
     </div>
-    <div class="reveal">
-      <div class="tabs" role="tablist">
-        <button class="tab on" data-t="run">Run</button>
-        <button class="tab" data-t="demo">Demo archive</button>
-        <button class="tab" data-t="mac">macOS app</button>
-        <button class="tab" data-t="cli">Headless</button>
-      </div>
-      <div class="codebox">
-        <button class="copy">Copy</button>
-        <pre class="panel on" data-p="run">cd rpf2glb-ui
-cargo run --release
-
-<span class="c"># or open an archive directly</span>
-cargo run --release -- path/to/dlc.rpf</pre>
-        <pre class="panel" data-p="demo">cargo run --example make_demo_rpf -- demo/dlc.rpf
-cargo run --release -- demo/dlc.rpf</pre>
-        <pre class="panel" data-p="mac">scripts/bundle-macos.sh   <span class="c"># -> target/RPF2GLB.app</span>
-open target/RPF2GLB.app</pre>
-        <pre class="panel" data-p="cli"><span class="c"># batch-convert every vehicle, no UI</span>
-cargo run --release --example convert -- \
-  path/to/dlc.rpf out_dir/ [keys_dir]</pre>
-      </div>
+    <div class="dl-notes reveal">
+      <p><i class="fa-solid fa-circle-info"></i><b>Which Mac do I have?</b> Apple menu → About This Mac. "Chip: Apple M…" means Apple Silicon; "Processor: Intel" means Intel.</p>
+      <p><i class="fa-solid fa-shield-halved"></i><b>Installing:</b> on macOS, open the DMG and drag RPF2GLB to Applications; the first time, right-click it and choose Open. On Windows, just run the .exe; if SmartScreen appears, click More info → Run anyway.</p>
+      <p><i class="fa-brands fa-github"></i><b>All releases:</b> older versions, release notes and SHA-256 checksums are on <a class="grad-text" href="https://github.com/OWNER/REPO/releases">GitHub Releases</a>.</p>
+      <p><i class="fa-solid fa-lock"></i><b>Read-only:</b> RPF2GLB never modifies your <code>.rpf</code> files or the game. Free and open source under MIT.</p>
     </div>
   </div>
 </section>
@@ -544,9 +600,9 @@ cargo run --release --example convert -- \
 <div class="final">
   <div class="wrap">
     <img src="icon.png" alt="" width="84" class="reveal" style="margin-bottom:24px">
-    <h2 class="reveal">Your cars, in every engine.</h2>
+    <h2 class="reveal">Your cars, guns and characters,<br>in every engine.</h2>
     <p class="sub reveal">Blender, Three.js, Godot, Unity: if it reads glTF 2.0, it reads RPF2GLB.</p>
-    <a class="btn btn-primary reveal" href="#start">Get started</a>
+    <a class="btn btn-primary reveal" href="#download">Download RPF2GLB</a>
   </div>
 </div>
 
@@ -564,17 +620,19 @@ cargo run --release --example convert -- \
 } }
 </script>
 <script type="module">
-  // Generic stylised coupe built from primitives (not a real vehicle), shown 3/4 like the app viewport.
+  // Live preview: a real RPF2GLB "Optimized · Lite" export, framed front 3/4 like the app viewport.
   import * as THREE from 'three';
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
   import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+  import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+  import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
   const vp = document.querySelector('.viewport');
   try {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.className = 'car3d';
@@ -586,143 +644,7 @@ cargo run --release --example convert -- \
     scene.fog = new THREE.Fog(0x1b1c21, 9, 22);
 
     const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
-    const target = new THREE.Vector3(0, 0.55, 0);
-
-    // materials
-    const paint = new THREE.MeshPhysicalMaterial({ color: 0x1550e6, metalness: 0.7, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.3 });
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0x07080b, metalness: 0, roughness: 0.12, clearcoat: 0.4, clearcoatRoughness: 0.1, envMapIntensity: 0.15 });
-    const rubber = new THREE.MeshStandardMaterial({ color: 0x0d0d10, roughness: 0.9 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xc9c2c6, metalness: 0.9, roughness: 0.3 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x0b0b0e, roughness: 0.8 });
-    const trim = new THREE.MeshStandardMaterial({ color: 0x18181c, metalness: 0.4, roughness: 0.5 });
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xe8ecf5, emissive: 0xbfd2ff, emissiveIntensity: 0.6, metalness: 0.4, roughness: 0.2 });
-    const tailMat = new THREE.MeshStandardMaterial({ color: 0x8a0f22, emissive: 0xf43f5e, emissiveIntensity: 0.8 });
-
-    const car = new THREE.Group();
-    const WB = 1.35, WR = 0.34, ARCH = 0.42, W = 1.78;
-
-    function extrude(shape, depth, bevel) {
-      const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 4, curveSegments: 24 });
-      g.translate(0, 0, -depth / 2);
-      return g;
-    }
-
-    // lower body: side profile with wheel arches, extruded across the width
-    const b = new THREE.Shape();
-    b.moveTo(-2.18, 0.3);
-    b.lineTo(-WB - ARCH, 0.24);
-    b.absarc(-WB, WR, ARCH, Math.PI, 0, true);
-    b.lineTo(WB - ARCH, 0.22);
-    b.absarc(WB, WR, ARCH, Math.PI, 0, true);
-    b.lineTo(2.1, 0.24);
-    b.quadraticCurveTo(2.3, 0.28, 2.3, 0.46);
-    b.quadraticCurveTo(2.29, 0.64, 2.12, 0.7);
-    b.quadraticCurveTo(1.6, 0.84, 0.95, 0.87);
-    b.lineTo(-1.62, 0.93);
-    b.quadraticCurveTo(-2.1, 0.94, -2.22, 0.86);
-    b.quadraticCurveTo(-2.3, 0.62, -2.26, 0.42);
-    b.quadraticCurveTo(-2.24, 0.31, -2.18, 0.3);
-    const bodyGeo = extrude(b, W - 0.22, 0.11);
-    // round the plan shape: taper nose/tail and lean the upper sides inwards
-    const bp = bodyGeo.attributes.position;
-    for (let i = 0; i < bp.count; i++) {
-      const x = bp.getX(i), y = bp.getY(i);
-      let k = 1;
-      if (x > 1.5) k -= 0.2 * ((x - 1.5) / 0.85) ** 2;
-      if (x < -1.6) k -= 0.14 * ((-1.6 - x) / 0.75) ** 2;
-      if (y > 0.62) k -= 0.07 * ((y - 0.62) / 0.32);
-      bp.setZ(i, bp.getZ(i) * k);
-    }
-    bodyGeo.computeVertexNormals();
-    const body = new THREE.Mesh(bodyGeo, paint);
-    car.add(body);
-
-    // greenhouse (glass), tapered inwards towards the roof
-    const gh = new THREE.Shape();
-    gh.moveTo(1.0, 0.86);
-    gh.quadraticCurveTo(0.45, 1.12, 0.12, 1.3);
-    gh.quadraticCurveTo(-0.3, 1.36, -0.78, 1.32);
-    gh.quadraticCurveTo(-1.3, 1.16, -1.7, 0.92);
-    gh.lineTo(1.0, 0.86);
-    const ghGeo = extrude(gh, 1.46, 0.03);
-    const pos = ghGeo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const t = THREE.MathUtils.clamp((pos.getY(i) - 0.88) / 0.46, 0, 1);
-      const x = pos.getX(i);
-      const e = x > 0.4 ? 0.1 * ((x - 0.4) / 0.6) : x < -1.1 ? 0.1 * ((-1.1 - x) / 0.6) : 0;
-      pos.setZ(i, pos.getZ(i) * (0.93 - 0.2 * t - e));
-    }
-    ghGeo.computeVertexNormals();
-    car.add(new THREE.Mesh(ghGeo, glass));
-
-    // painted roof panel and A/C pillars
-    const roof = new THREE.Shape();
-    roof.moveTo(0.2, 1.255);
-    roof.quadraticCurveTo(-0.3, 1.39, -0.86, 1.285);
-    roof.lineTo(-0.8, 1.255);
-    roof.quadraticCurveTo(-0.3, 1.345, 0.16, 1.235);
-    car.add(new THREE.Mesh(extrude(roof, 1.04, 0.025), paint));
-    const pillar = (x1, y1, x2, y2) => {
-      const len = Math.hypot(x2 - x1, y2 - y1);
-      for (const side of [-1, 1]) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.04), paint);
-        const zb = 0.76, zt = 0.62;
-        m.position.set((x1 + x2) / 2, (y1 + y2) / 2, side * (zb + zt) / 2);
-        m.rotation.z = Math.atan2(y2 - y1, x2 - x1);
-        m.rotation.y = side * Math.atan2(zb - zt, len) * (x2 > x1 ? -1 : 1);
-        car.add(m);
-      }
-    };
-
-    // wheel wells / underbody so the arches read as dark
-    const under = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.36, W - 0.25), dark);
-    under.position.y = 0.4;
-    car.add(under);
-
-    // wheels
-    const tireGeo = new THREE.CylinderGeometry(WR, WR, 0.25, 40);
-    const rimGeo = new THREE.CylinderGeometry(0.235, 0.235, 0.26, 40);
-    const hubGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.28, 16);
-    const spokeGeo = new THREE.BoxGeometry(0.05, 0.2, 0.02);
-    for (const x of [-WB, WB]) for (const side of [-1, 1]) {
-      const w = new THREE.Group();
-      const tire = new THREE.Mesh(tireGeo, rubber); tire.rotation.x = Math.PI / 2; w.add(tire);
-      const rim = new THREE.Mesh(rimGeo, dark); rim.rotation.x = Math.PI / 2; w.add(rim);
-      const hub = new THREE.Mesh(hubGeo, rimMat); hub.rotation.x = Math.PI / 2; w.add(hub);
-      for (let k = 0; k < 5; k++) {
-        const sp = new THREE.Mesh(spokeGeo, rimMat);
-        const a = k * Math.PI * 2 / 5;
-        sp.position.set(Math.sin(a) * 0.11, Math.cos(a) * 0.11, side * 0.125);
-        sp.rotation.z = -a;
-        w.add(sp);
-      }
-      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.228, 0.014, 8, 40), rimMat);
-      lip.position.z = side * 0.126; w.add(lip);
-      w.position.set(x, WR, side * (W / 2 - 0.1));
-      w.traverse(o => { o.castShadow = true; });
-      car.add(w);
-    }
-
-    // lights, grille, side skirt, spoiler
-    for (const side of [-1, 1]) {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.38), headMat);
-      hl.position.set(2.33, 0.62, side * 0.56); hl.rotation.z = -0.6; car.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.42), tailMat);
-      tl.position.set(-2.36, 0.74, side * 0.52); car.add(tl);
-      const sk = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 0.05), trim);
-      sk.position.set(0, 0.25, side * (W / 2 + 0.005)); car.add(sk);
-    }
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.9), trim);
-    grille.position.set(2.39, 0.42, 0); car.add(grille);
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 1.6), trim);
-    wing.position.set(-2.0, 1.12, 0); car.add(wing);
-    for (const side of [-1, 1]) {
-      const st = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 0.03), trim);
-      st.position.set(-1.98, 1.02, side * 0.6); car.add(st);
-    }
-
-    car.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    scene.add(car);
+    const target = new THREE.Vector3(0, 0.6, 0);
 
     // ground: grid + shadow catcher + soft contact shadow
     const grid = new THREE.GridHelper(40, 40, 0x3a3b46, 0x2a2b33);
@@ -735,21 +657,21 @@ cargo run --release --example convert -- \
     const cx = cs.getContext('2d'); const gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64);
     gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
-    const contact = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 2.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cs), transparent: true, depthWrite: false }));
+    const contact = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cs), transparent: true, depthWrite: false }));
     contact.rotation.x = -Math.PI / 2; contact.position.y = 0.004;
     scene.add(contact);
 
     // studio lighting
     scene.add(new THREE.HemisphereLight(0xffffff, 0x16161a, 0.35));
-    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    const key = new THREE.DirectionalLight(0xffffff, 2.0);
     key.position.set(3, 7, 4); key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 });
-    key.shadow.radius = 6;
+    key.shadow.radius = 6; key.shadow.bias = -0.0005;
     scene.add(key);
     const rim = new THREE.DirectionalLight(0xdfe4ff, 0.9); rim.position.set(-5, 3, -4); scene.add(rim);
 
-    // camera + controls: front 3/4, like the app's default framing
+    // camera + controls
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.copy(target);
     controls.enableZoom = false; controls.enablePan = false; controls.enableDamping = true;
@@ -772,8 +694,24 @@ cargo run --release --example convert -- \
 
     let visible = true;
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(vp);
-    renderer.setAnimationLoop(() => { if (!visible) return; controls.update(); renderer.render(scene, camera); });
-    vp.classList.add('gl');
+
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('models/skyline.web.lite.glb', gltf => {
+      const car = gltf.scene;
+      car.rotation.y = -Math.PI / 2;            // glTF front is -Z; face +X like the app's framing
+      car.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(car);
+      const size = box.getSize(new THREE.Vector3());
+      const s = 4.5 / Math.max(size.x, size.z);  // normalise to ~4.5 m long
+      car.scale.setScalar(s);
+      car.updateMatrixWorld(true);
+      box.setFromObject(car);
+      const c = box.getCenter(new THREE.Vector3());
+      car.position.x -= c.x; car.position.z -= c.z; car.position.y -= box.min.y;
+      car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      scene.add(car);
+      renderer.setAnimationLoop(() => { if (!visible) return; controls.update(); renderer.render(scene, camera); });
+      vp.classList.add('gl');
+    }, undefined, err => console.warn('Could not load skyline.web.lite.glb, keeping static image', err));
   } catch (err) {
     console.warn('3D preview unavailable, using static image', err);
   }
@@ -783,20 +721,28 @@ cargo run --release --example convert -- \
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
   document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDelay = (i % 6) * 60 + 'ms'; io.observe(el); });
 
-  // quick-start tabs
-  const tabs = document.querySelectorAll('.tab'), panels = document.querySelectorAll('.panel');
-  tabs.forEach(t => t.onclick = () => {
-    tabs.forEach(x => x.classList.toggle('on', x === t));
-    panels.forEach(p => p.classList.toggle('on', p.dataset.p === t.dataset.t));
-  });
-
-  // copy button
-  const copy = document.querySelector('.copy');
-  copy.onclick = async () => {
-    const txt = document.querySelector('.panel.on').innerText;
-    try { await navigator.clipboard.writeText(txt); copy.textContent = 'Copied'; } catch { copy.textContent = 'Press ⌘C'; }
-    setTimeout(() => copy.textContent = 'Copy', 1400);
-  };
+  // highlight the download that matches this computer
+  (function () {
+    const ua = navigator.userAgent, plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    let os = null;
+    if (/Win/i.test(plat) || /Windows/i.test(ua)) os = 'win';
+    else if (/Mac/i.test(plat) || /Macintosh/i.test(ua)) {
+      os = 'mac-arm'; // most Macs sold since 2020; refine with the GPU name when it is exposed
+      try {
+        const gl = document.createElement('canvas').getContext('webgl');
+        const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+        const r = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
+        if (/Intel|AMD|Radeon|NVIDIA/i.test(r)) os = 'mac-intel';
+      } catch (e) {}
+    }
+    if (!os) return;
+    const card = document.querySelector('.dl[data-os="' + os + '"]');
+    if (!card) return;
+    card.classList.add('is-rec');
+    const hero = document.getElementById('hero-dl');
+    hero.href = card.getAttribute('href');
+    hero.querySelector('span').textContent = card.querySelector('.dl-btn').textContent.trim();
+  })();
 </script>
 </body>
 </html>

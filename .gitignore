@@ -1,3 +1,6 @@
 /target
 /demo
 /.playwright-mcp
+.DS_Store
+/My Models
+/.remember
