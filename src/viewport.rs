@@ -115,6 +115,9 @@ impl OrbitCamera {
     }
 }
 
+/// Set by the renderer while a part-swap animation is playing (UI keeps repainting).
+static SWAP_ANIMATING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Per-frame data handed to the paint callback.
 #[derive(Clone)]
 struct FrameParams {
@@ -511,7 +514,8 @@ impl Viewport3d {
             self.pending_swap = false;
         }
         if let Some(t0) = self.swap_start {
-            if now_f - t0 < 1.6 {
+            // The renderer starts the timeline after its rebuild, so keep repainting while it runs.
+            if now_f - t0 < 1.6 || SWAP_ANIMATING.load(std::sync::atomic::Ordering::Relaxed) {
                 ui.ctx().request_repaint();
             } else {
                 self.swap_start = None;
@@ -650,13 +654,49 @@ impl Viewport3d {
                 egui::FontId::proportional(13.5),
                 if hovered { accent } else { egui::Color32::from_rgb(140, 143, 156) },
             );
-            p.text(
-                c + egui::vec2(0.0, 76.0),
-                egui::Align2::CENTER_CENTER,
-                "Drag or arrows to orbit  ·  Right-drag or Shift+arrows to pan  ·  Scroll or +/− to zoom  ·  Click a part to find it in the list",
-                egui::FontId::proportional(12.0),
-                egui::Color32::from_rgb(100, 103, 116),
-            );
+            // Controls as small pills (bright key, dim action), wrapped into centred rows that
+            // always fit inside the dashed zone.
+            let hints = [("Drag / arrows", "orbit"), ("Right-drag / Shift+arrows", "pan"), ("Scroll / +−", "zoom"), ("Click a part", "find it in the list")];
+            let (key_col, act_col) = (egui::Color32::from_rgb(186, 188, 200), egui::Color32::from_rgb(110, 113, 128));
+            let font = egui::FontId::proportional(12.0);
+            let pills: Vec<(std::sync::Arc<egui::Galley>, std::sync::Arc<egui::Galley>, f32)> = hints
+                .iter()
+                .map(|(k, a)| {
+                    let kg = p.layout_no_wrap((*k).into(), font.clone(), key_col);
+                    let ag = p.layout_no_wrap((*a).into(), font.clone(), act_col);
+                    let w = kg.size().x + 6.0 + ag.size().x + 20.0;
+                    (kg, ag, w)
+                })
+                .collect();
+            let (gap, pill_h, row_gap) = (8.0, 24.0, 8.0);
+            let max_w = (zone.width() - 48.0).max(120.0);
+            let mut rows: Vec<Vec<usize>> = vec![Vec::new()];
+            let mut row_w = 0.0;
+            for (i, pill) in pills.iter().enumerate() {
+                let add = if rows.last().unwrap().is_empty() { pill.2 } else { gap + pill.2 };
+                if row_w + add > max_w && !rows.last().unwrap().is_empty() {
+                    rows.push(Vec::new());
+                    row_w = pill.2;
+                } else {
+                    row_w += add;
+                }
+                rows.last_mut().unwrap().push(i);
+            }
+            let mut y = c.y + 64.0;
+            for row in &rows {
+                let w: f32 = row.iter().map(|&i| pills[i].2).sum::<f32>() + gap * (row.len() as f32 - 1.0);
+                let mut x = c.x - w / 2.0;
+                for &i in row {
+                    let (kg, ag, pw) = &pills[i];
+                    let r = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(*pw, pill_h));
+                    p.rect(r, pill_h / 2.0, egui::Color32::from_white_alpha(4), egui::Stroke::new(1.0, egui::Color32::from_rgb(40, 42, 52)), egui::StrokeKind::Inside);
+                    let ty = r.center().y - kg.size().y / 2.0;
+                    p.galley(egui::pos2(r.left() + 10.0, ty), kg.clone(), key_col);
+                    p.galley(egui::pos2(r.left() + 10.0 + kg.size().x + 6.0, ty), ag.clone(), act_col);
+                    x += pw + gap;
+                }
+                y += pill_h + row_gap;
+            }
         }
         events.zone_clicked = zone_clicked;
         events
@@ -665,6 +705,28 @@ impl Viewport3d {
 
 thread_local! {
     static GPU: RefCell<Option<GpuState>> = const { RefCell::new(None) };
+}
+
+/// Entry motion for a newly installed part.
+#[derive(Clone, Copy)]
+enum SwapMotion {
+    /// Slide in along this unit direction (offset scaled by `dist`).
+    Slide { dir: Vec3, dist: f32 },
+    /// Spread out from the car's centreline in X (side skirts: one mesh covering both sides).
+    SpreadX { cx: f32 },
+}
+
+impl SwapMotion {
+    /// Transform at remaining offset `k` (1 = start, 0 = in place).
+    fn at(self, k: f32) -> Mat4 {
+        match self {
+            SwapMotion::Slide { dir, dist } => Mat4::from_translation(dir * (dist * k)),
+            SwapMotion::SpreadX { cx } => {
+                let s = 1.0 + 0.35 * k;
+                Mat4::from_translation(vec3(cx, 0.0, 0.0)) * Mat4::from_nonuniform_scale(s, 1.0, 1.0) * Mat4::from_translation(vec3(-cx, 0.0, 0.0))
+            }
+        }
+    }
 }
 
 struct GpuPart {
@@ -679,6 +741,8 @@ struct GpuPart {
     textured: PhysicalMaterial,
     plain: PhysicalMaterial,
     showing_textured: bool,
+    /// How this part moves into place during a swap animation.
+    swap_motion: SwapMotion,
 }
 
 struct GpuState {
@@ -702,7 +766,8 @@ struct GpuState {
     /// Group name per part (to diff part swaps).
     part_groups: Vec<String>,
     /// Swap animation: meshes of removed parts, indices of newly installed parts.
-    leaving: Vec<Mesh>,
+    /// Removed parts (own material, switched to transparent) and their original albedo alpha.
+    leaving: Vec<(Gm<Mesh, PhysicalMaterial>, u8)>,
     /// (part index, delay, duration) in seconds from `anim_t0`.
     arriving: Vec<(usize, f32, f32)>,
     anim_t0: Option<f32>,
@@ -940,6 +1005,7 @@ impl GpuState {
             let mesh = grid_mesh(cx, cz, mn[1] - 0.003, (radius * 3.5).max(4.0), 0.5);
             self.grid = Some(Gm::new(Mesh::new(ctx, &mesh), m));
         }
+        let (car_cx, car_cz) = scene.bounds().map(|(mn, mx)| ((mn[0] + mx[0]) * 0.5, (mn[2] + mx[2]) * 0.5)).unwrap_or((0.0, 0.0));
         let mut tex_cache: HashMap<usize, Texture2DRef> = HashMap::new();
         let mut mats: HashMap<usize, (PhysicalMaterial, PhysicalMaterial, Option<Texture2DRef>)> = HashMap::new();
 
@@ -992,7 +1058,29 @@ impl GpuState {
             let mesh = Mesh::new(ctx, &cpu_mesh);
             let paint = scene.materials[part.material].paint;
             self.part_groups.push(part.group.clone());
-            self.parts.push(GpuPart { tris: part.indices.len() / 3, paint, livery_mat, emissive, gm: Gm::new(mesh, textured.clone()), textured, plain, showing_textured: true });
+            let swap_motion = {
+                let (pcx, pcz) = part.bounds().map(|(mn, mx)| ((mn[0] + mx[0]) * 0.5, (mn[2] + mx[2]) * 0.5)).unwrap_or((car_cx, car_cz));
+                let g = part.group.to_ascii_lowercase();
+                let b = part.bone.to_ascii_lowercase();
+                let is = |slot: &str, bone: &str| g.starts_with(slot) || b == bone;
+                // Bumpers slide along the car's length, away from its centre (works whichever
+                // way the model faces).
+                let lengthwise = || SwapMotion::Slide { dir: vec3(0.0, 0.0, if pcz < car_cz { -1.0 } else { 1.0 }), dist: 0.7 };
+                if is("front bumper", "bumper_f") || is("rear bumper", "bumper_r") {
+                    lengthwise()
+                } else if g.starts_with("side skirts") || b.starts_with("skirt") || b == "misc_skirt" {
+                    if (pcx - car_cx).abs() > 0.2 {
+                        SwapMotion::Slide { dir: vec3((pcx - car_cx).signum(), 0.0, 0.0), dist: 0.5 }
+                    } else {
+                        SwapMotion::SpreadX { cx: car_cx }
+                    }
+                } else if part.category == rpf2glb::scene::PartCategory::Wheels {
+                    SwapMotion::Slide { dir: vec3(if pcx < car_cx { -1.0 } else { 1.0 }, 0.0, 0.0), dist: 0.6 }
+                } else {
+                    SwapMotion::Slide { dir: vec3(0.0, 1.0, 0.0), dist: 0.4 }
+                }
+            };
+            self.parts.push(GpuPart { tris: part.indices.len() / 3, paint, livery_mat, emissive, gm: Gm::new(mesh, textured.clone()), textured, plain, showing_textured: true, swap_motion });
         }
     }
 
@@ -1000,22 +1088,31 @@ impl GpuState {
         if self.generation != p.generation {
             let old_groups = std::mem::take(&mut self.part_groups);
             let old_parts = std::mem::take(&mut self.parts);
+            let rebuild_start = std::time::Instant::now();
             self.rebuild(p.scene.as_deref());
+            // Start the swap timeline after the (possibly slow) rebuild, otherwise the short
+            // "remove" phase is already over by the time the first frame is drawn.
+            let rebuild_secs = rebuild_start.elapsed().as_secs_f32();
             // Part swap: keep removed meshes for the "remove" animation, mark new parts.
             self.leaving.clear();
             self.arriving.clear();
             self.anim_t0 = None;
-            if let (Some(t0), false) = (p.swap_start, old_groups.is_empty()) {
+            if let (Some(_), false) = (p.swap_start, old_groups.is_empty()) {
                 let new_set: std::collections::HashSet<&String> = self.part_groups.iter().collect();
                 let old_set: std::collections::HashSet<&String> = old_groups.iter().collect();
                 for (part, g) in old_parts.into_iter().zip(old_groups.iter()) {
                     if !new_set.contains(g) {
-                        self.leaving.push(part.gm.geometry);
+                        let mut gm = part.gm;
+                        let a = gm.material.albedo.a;
+                        gm.material.is_transparent = true;
+                        gm.material.render_states.blend = Blend::TRANSPARENCY;
+                        gm.material.render_states.write_mask = WriteMask::COLOR;
+                        self.leaving.push((gm, a));
                     }
                 }
                 self.arriving = self.part_groups.iter().enumerate().filter(|(_, g)| !old_set.contains(g)).map(|(i, _)| (i, 0.3, 0.75)).collect();
                 if !self.leaving.is_empty() || !self.arriving.is_empty() {
-                    self.anim_t0 = Some(t0);
+                    self.anim_t0 = Some(p.time + rebuild_secs);
                 }
             }
             self.generation = p.generation;
@@ -1157,14 +1254,14 @@ impl GpuState {
             self.arriving.clear();
             self.anim_t0 = None;
         }
-        let anim_t = self.anim_t0.map(|t0| p.time - t0);
+        SWAP_ANIMATING.store(self.anim_t0.is_some(), std::sync::atomic::Ordering::Relaxed);
+        let anim_t = self.anim_t0.map(|t0| (p.time - t0).max(0.0));
         let arriving = self.arriving.clone();
-        // Parts still dropping in are drawn as wireframe only, except heavy meshes (line-mode
-        // rasterisation of 100k+ triangles is slow), which drop in solid.
+        // Parts still dropping in skip the normal pass: they're drawn fading in (plus a wireframe,
+        // except heavy meshes where line-mode rasterisation of 100k+ triangles is slow).
         const HEAVY: usize = 25_000;
-        let is_heavy = |i: usize| self.parts.get(i).is_some_and(|p| p.tris > HEAVY);
         let pending: std::collections::HashSet<usize> = match anim_t {
-            Some(t) => arriving.iter().filter(|a| t < a.1 + a.2 && !is_heavy(a.0)).map(|a| a.0).collect(),
+            Some(t) => arriving.iter().filter(|a| t < a.1 + a.2).map(|a| a.0).collect(),
             None => Default::default(),
         };
 
@@ -1188,7 +1285,7 @@ impl GpuState {
             unsafe { gl.polygon_mode(glow::FRONT_AND_BACK, glow::FILL) };
         }
 
-        // Part swap: old parts lift away as a fading violet wireframe; new parts drop in as a
+        // Part swap: old parts fade out in place; new parts drop in as a
         // brightening wireframe, then lock in solid with a short glow.
         if let Some(t) = anim_t {
             let ease = |x: f32| 1.0 - (1.0 - x.clamp(0.0, 1.0)).powi(3);
@@ -1196,14 +1293,12 @@ impl GpuState {
             // Remove.
             let rt = t / 0.55;
             if rt < 1.0 && !self.leaving.is_empty() {
-                let lift = ease(rt) * 0.45;
-                for m in &mut self.leaving {
-                    m.set_transformation(Mat4::from_translation(vec3(0.0, lift, 0.0)));
+                // Fade out in place.
+                let fade = 1.0 - ease(rt);
+                for (gm, a) in &mut self.leaving {
+                    gm.material.albedo.a = (*a as f32 * fade) as u8;
                 }
-                self.anim_wire.color = Srgba::new(196, 170, 255, ((1.0 - rt) * 220.0) as u8);
-                unsafe { gl.polygon_mode(glow::FRONT_AND_BACK, glow::LINE) };
-                target.render_partially_with_material(scissor, &self.anim_wire, &camera, self.leaving.iter(), &[]);
-                unsafe { gl.polygon_mode(glow::FRONT_AND_BACK, glow::FILL) };
+                target.render_partially(scissor, &camera, self.leaving.iter().map(|(gm, _)| gm), &lights);
             }
             // Install: each part drops in as a brightening wireframe, then locks in solid.
             let gl2 = gl.clone();
@@ -1216,8 +1311,7 @@ impl GpuState {
                 let u = (t - delay) / dur;
                 let Some(part) = self.parts.get_mut(i) else { continue };
                 if u < 1.0 {
-                    let drop = (1.0 - ease(u.max(0.0))) * 0.4;
-                    part.gm.geometry.set_transformation(Mat4::from_translation(vec3(0.0, drop, 0.0)));
+                    part.gm.geometry.set_transformation(part.swap_motion.at(1.0 - ease(u.max(0.0))));
                     if u > 0.0 && part.tris <= HEAVY {
                         wires.push((i, ease(u)));
                     }
@@ -1228,6 +1322,20 @@ impl GpuState {
                         glows.push((i, g));
                     }
                 }
+            }
+            // Fade in: a transparent copy of each part's own material, alpha rising with progress.
+            for &(i, delay, dur) in &arriving {
+                let u = (t - delay) / dur;
+                if !visible(i) || u <= 0.0 || u >= 1.0 {
+                    continue;
+                }
+                let Some(part) = self.parts.get(i) else { continue };
+                let mut m = part.gm.material.clone();
+                m.albedo.a = (m.albedo.a as f32 * ease(u)) as u8;
+                m.is_transparent = true;
+                m.render_states.blend = Blend::TRANSPARENCY;
+                m.render_states.write_mask = WriteMask::COLOR;
+                target.render_partially_with_material(scissor, &m, &camera, std::iter::once(&part.gm.geometry), &lights);
             }
             if !wires.is_empty() {
                 // Bucket by brightness so each draw shares one colour.

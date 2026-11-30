@@ -34,6 +34,7 @@ pub const UPLOAD: &str = "\u{f093}";
 pub const DOWNLOAD: &str = "\u{f019}";
 pub const CHEVRON_DOWN: &str = "\u{f078}";
 pub const CHEVRON_RIGHT: &str = "\u{f054}";
+pub const CHEVRON_LEFT: &str = "\u{f053}";
 pub const GEAR: &str = "\u{f013}";
 pub const BOLT: &str = "\u{f0e7}";
 pub const CROSSHAIRS: &str = "\u{f05b}";

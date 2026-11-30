@@ -583,6 +583,13 @@ pub struct App {
     image_cache: std::collections::HashMap<std::path::PathBuf, Arc<(u32, u32, Arc<Vec<u8>>)>>,
     /// Texture card rectangles from the last frame (drop targets).
     tex_cards: Vec<(String, egui::Rect)>,
+    /// Name of the texture shown in the viewer popup.
+    tex_view: Option<String>,
+    /// Its GPU upload, keyed by the pixel buffer's address so a Replace/Reset re-uploads.
+    tex_view_handle: Option<(usize, egui::TextureHandle)>,
+    /// Viewer zoom (1 = fit) and pan offset in screen points.
+    tex_view_zoom: f32,
+    tex_view_pan: egui::Vec2,
     dragging_image: bool,
     /// Shaders tab: show only shaders with missing textures.
     shaders_missing_only: bool,
@@ -725,6 +732,10 @@ impl App {
             tex_overrides: BTreeMap::new(),
             image_cache: std::collections::HashMap::new(),
             tex_cards: Vec::new(),
+            tex_view: None,
+            tex_view_handle: None,
+            tex_view_zoom: 1.0,
+            tex_view_pan: egui::Vec2::ZERO,
             dragging_image: false,
             shaders_missing_only: false,
             log_filter: 0,
@@ -830,7 +841,9 @@ impl App {
                     } else if self.scene_vehicle != Some(index) || self.paint_set.is_some() {
                         // New vehicle (or a factory set was active): take the scene's paint.
                         self.paint = scene.paint;
-                        self.paint_set = (!scene.paint_sets.is_empty()).then_some(self.paint_set.unwrap_or(0).min(scene.paint_sets.len() - 1));
+                        // `then`, not `then_some`: the argument must not be evaluated when there are
+                        // no paint sets (weapons, peds), or `len() - 1` underflows.
+                        self.paint_set = (!scene.paint_sets.is_empty()).then(|| self.paint_set.unwrap_or(0).min(scene.paint_sets.len() - 1));
                         if let Some(i) = self.paint_set {
                             let (a, b) = paint_for_set(&scene, i);
                             self.paint = [a, b];
@@ -1252,11 +1265,17 @@ impl App {
                         self.export_current(web);
                     }
                 }
-                ui.add_space(6.0);
+                // Batch export only makes sense for multi-model archives; with one model it duplicates Export.
                 let n = self.archive.as_ref().map_or(0, |a| a.vehicles.len());
-                if pill_button(ui, &format!("{}  Export all  {n}", ic::LAYER_GROUP), n > 0 && self.busy.is_none()).on_hover_text("Batch export every detected model (vehicles, weapons, peds) using the current LOD/options").clicked() {
-                    if let Some(folder) = rfd::FileDialog::new().set_title("Export all models to…").pick_folder() {
-                        self.worker.send(Command::BatchExport { folder, load: self.load_opts, export: self.current_export_opts(self.export_web) });
+                if n > 1 {
+                    ui.add_space(6.0);
+                    if pill_button(ui, &format!("{}  Export all {n} models…", ic::LAYER_GROUP), self.busy.is_none())
+                        .on_hover_text("Save every model in this archive as its own .glb into a folder you pick.\nUses the current LOD/options. Parts hidden in the viewport are included.")
+                        .clicked()
+                    {
+                        if let Some(folder) = rfd::FileDialog::new().set_title("Export all models to…").pick_folder() {
+                            self.worker.send(Command::BatchExport { folder, load: self.load_opts, export: self.current_export_opts(self.export_web) });
+                        }
                     }
                 }
                 ui.add_space(14.0);
@@ -1565,6 +1584,7 @@ impl App {
         hint_line(ui, "Replace with a PNG / JPG, or drop an image onto a card.");
 
         let mut action: Option<(String, TexAction)> = None;
+        let mut open_view: Option<usize> = None;
         let pointer = ui.input(|i| i.pointer.latest_pos());
         let mut thumbs_built = 0;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -1599,7 +1619,10 @@ impl App {
                     ui.set_width(ui.available_width());
                     ui.horizontal_top(|ui| {
                         // Fixed 72×72 thumbnail box so every card's text lines up.
-                        let (bx, _) = ui.allocate_exact_size(egui::vec2(72.0, 72.0), egui::Sense::hover());
+                        let (bx, thumb) = ui.allocate_exact_size(egui::vec2(72.0, 72.0), egui::Sense::click());
+                        if thumb.on_hover_cursor(egui::CursorIcon::ZoomIn).on_hover_text("View full size").clicked() {
+                            open_view = Some(i);
+                        }
                         ui.painter().rect_filled(bx, 10.0, BG0);
                         let sz = handle.size_vec2();
                         let fit = sz * (72.0 / sz.x.max(sz.y).max(1.0));
@@ -1645,13 +1668,28 @@ impl App {
             }
         });
 
+        if let Some(t) = open_view.and_then(|i| scene.textures.get(i)) {
+            self.tex_view = Some(t.name.clone());
+            self.tex_view_handle = None;
+            self.tex_view_zoom = 1.0;
+            self.tex_view_pan = egui::Vec2::ZERO;
+        }
+
+        if let Some((name, a)) = action {
+            self.run_tex_action(&name, a);
+        }
+    }
+
+    /// Replace / save PNG / reset one texture (shared by the cards and the viewer popup).
+    fn run_tex_action(&mut self, name: &str, action: TexAction) {
+        let Some(scene) = self.scene.clone() else { return };
         match action {
-            Some((name, TexAction::Replace)) => {
+            TexAction::Replace => {
                 if let Some(p) = rfd::FileDialog::new().set_title(format!("Replace {name}")).add_filter("Images", &["png", "jpg", "jpeg", "tga", "bmp"]).pick_file() {
-                    self.replace_texture_from(&name, p);
+                    self.replace_texture_from(name, p);
                 }
             }
-            Some((name, TexAction::Save)) => {
+            TexAction::Save => {
                 if let Some(t) = scene.textures.iter().find(|t| t.name == name) {
                     if let Some(p) = rfd::FileDialog::new().add_filter("PNG image", &["png"]).set_file_name(format!("{name}.png")).save_file() {
                         match rpf2glb::glb::encode_png(t.width, t.height, &t.rgba).map_err(|e| e.to_string()).and_then(|b| std::fs::write(&p, b).map_err(|e| e.to_string())) {
@@ -1664,12 +1702,154 @@ impl App {
                     }
                 }
             }
-            Some((name, TexAction::Reset)) => {
+            TexAction::Reset => {
                 self.tex_overrides.remove(&name.to_ascii_lowercase());
                 self.apply_texture_overrides();
                 self.logs.push((Level::Info, format!("restored original texture {name}")));
             }
-            None => {}
+        }
+    }
+
+    /// Popup with the full-resolution texture, fitted to the window over a checkerboard (shows alpha).
+    fn texture_viewer(&mut self, ctx: &egui::Context) {
+        let Some(name) = self.tex_view.clone() else { return };
+        // Close if the texture is gone (another car loaded); re-upload if its pixels changed.
+        let Some(t) = self.scene.as_ref().and_then(|s| s.textures.iter().find(|t| t.name == name)).cloned() else {
+            self.tex_view = None;
+            self.tex_view_handle = None;
+            return;
+        };
+        let key = Arc::as_ptr(&t.rgba) as usize;
+        if self.tex_view_handle.as_ref().is_none_or(|(k, _)| *k != key) {
+            let same_size = self.tex_view_handle.as_ref().is_some_and(|(_, h)| h.size() == [t.width as usize, t.height as usize]);
+            if !same_size {
+                self.tex_view_zoom = 1.0;
+                self.tex_view_pan = egui::Vec2::ZERO;
+            }
+            let ci = egui::ColorImage::from_rgba_unmultiplied([t.width as usize, t.height as usize], &t.rgba);
+            // Nearest when magnified so zoomed-in pixels stay crisp; mipmapped linear when shrunk.
+            let opts = egui::TextureOptions { magnification: egui::TextureFilter::Nearest, mipmap_mode: Some(egui::TextureFilter::Linear), ..egui::TextureOptions::LINEAR };
+            self.tex_view_handle = Some((key, ctx.load_texture(format!("texview_{name}"), ci, opts)));
+        }
+        let handle = self.tex_view_handle.as_ref().unwrap().1.clone();
+        let info = Some(format!("{}×{}  ·  {}{}", t.width, t.height, t.format, if t.has_alpha { "  ·  alpha" } else { "" }));
+        let mut action: Option<TexAction> = None;
+        let screen = ctx.content_rect();
+        let mut close = false;
+        let (mut fit_reset, mut one_to_one) = (false, false);
+        // Zoom relative to the texture's real pixels, for the % readout.
+        let (zoom_pct, view_w) = {
+            let sz = handle.size_vec2();
+            let max = egui::vec2(screen.width() * 0.8, screen.height() * 0.75);
+            let base = (max.x / sz.x).min(max.y / sz.y).min(4.0);
+            (base * self.tex_view_zoom * 100.0, (sz.x * base).max(320.0))
+        };
+        let resp = egui::Modal::new(egui::Id::unique("texture_viewer"))
+            .backdrop_color(Color32::from_black_alpha(170))
+            .frame(egui::Frame::NONE.fill(BG2).corner_radius(16).stroke(egui::Stroke::new(1.0, LINE)).inner_margin(egui::Margin::same(14)))
+            .show(ctx, |ui| {
+                ui.set_width(view_w);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&name).strong().size(15.0).color(Color32::WHITE));
+                    if let Some(i) = &info {
+                        ui.label(RichText::new(i).small().color(DIM));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let btn = |t: &str| egui::Button::new(RichText::new(t).size(12.0)).corner_radius(8);
+                        if ui.add(btn("Close")).on_hover_text("Esc").clicked() {
+                            close = true;
+                        }
+                        if ui.add(btn("1:1")).on_hover_text("Actual pixels").clicked() {
+                            one_to_one = true;
+                        }
+                        if ui.add(btn("Fit")).on_hover_text("Fit to window (double-click)").clicked() {
+                            fit_reset = true;
+                        }
+                        ui.label(RichText::new(format!("{:.0}%", zoom_pct)).small().color(DIM));
+                    });
+                });
+                ui.add_space(8.0);
+                let sz = handle.size_vec2();
+                let max = egui::vec2(screen.width() * 0.8, screen.height() * 0.75);
+                let base = (max.x / sz.x).min(max.y / sz.y).min(4.0);
+                let fit = sz * base;
+                let view_sz = egui::vec2(fit.x.max(320.0), fit.y.max(200.0));
+                let (view, resp) = ui.allocate_exact_size(view_sz, egui::Sense::click_and_drag());
+                let (min_z, max_z) = (0.25_f32, (32.0 / base).max(4.0));
+
+                if fit_reset || resp.double_clicked() {
+                    self.tex_view_zoom = 1.0;
+                    self.tex_view_pan = egui::Vec2::ZERO;
+                }
+                if one_to_one {
+                    self.tex_view_zoom = (1.0 / base).clamp(min_z, max_z);
+                    self.tex_view_pan = egui::Vec2::ZERO;
+                }
+                // Scroll / pinch zooms around the cursor so the pixel under it stays put.
+                if let Some(hp) = resp.hover_pos() {
+                    let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+                    let factor = pinch * (scroll * 0.0025).exp();
+                    if (factor - 1.0).abs() > 1e-4 {
+                        let old = self.tex_view_zoom;
+                        let new = (old * factor).clamp(min_z, max_z);
+                        let rel = hp - view.center() - self.tex_view_pan;
+                        self.tex_view_pan += rel * (1.0 - new / old);
+                        self.tex_view_zoom = new;
+                    }
+                }
+                if resp.dragged() {
+                    self.tex_view_pan += resp.drag_delta();
+                }
+                let shown = fit * self.tex_view_zoom;
+                // Keep at least part of the image on screen.
+                let lim = (shown + view_sz) * 0.5 - egui::vec2(40.0, 40.0);
+                self.tex_view_pan = self.tex_view_pan.clamp(-lim.max(egui::Vec2::ZERO), lim.max(egui::Vec2::ZERO));
+                let img = egui::Rect::from_center_size(view.center() + self.tex_view_pan, shown);
+                if resp.hovered() {
+                    ui.ctx().set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+                }
+
+                let p = ui.painter().with_clip_rect(view);
+                p.rect_filled(view, 10.0, BG0);
+                // Checkerboard behind the image (screen-space cells) so transparency is visible.
+                let area = img.intersect(view);
+                if area.is_positive() {
+                    let p = p.with_clip_rect(area);
+                    let cell = 12.0;
+                    p.rect_filled(area, 0.0, Color32::from_gray(48));
+                    let (x0, y0) = ((area.left() - img.left()) / cell, (area.top() - img.top()) / cell);
+                    for y in y0.floor() as i32..((area.bottom() - img.top()) / cell).ceil() as i32 {
+                        for x in x0.floor() as i32..((area.right() - img.left()) / cell).ceil() as i32 {
+                            if (x + y) % 2 == 0 {
+                                p.rect_filled(egui::Rect::from_min_size(img.min + egui::vec2(x as f32 * cell, y as f32 * cell), egui::vec2(cell, cell)), 0.0, Color32::from_gray(64));
+                            }
+                        }
+                    }
+                    p.image(handle.id(), img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+                }
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().button_padding = egui::vec2(8.0, 3.0);
+                    let small = |txt: String| egui::Button::new(RichText::new(txt).size(12.0)).corner_radius(8);
+                    if ui.add(small(format!("{}  Replace", ic::UPLOAD))).on_hover_text("Replace with a PNG / JPG / TGA / BMP image").clicked() {
+                        action = Some(TexAction::Replace);
+                    }
+                    if ui.add(small(format!("{}  PNG", ic::DOWNLOAD))).on_hover_text("Save this texture as PNG (edit it, then Replace)").clicked() {
+                        action = Some(TexAction::Save);
+                    }
+                    if t.replaced.is_some() && ui.add(small(format!("{}  Reset", ic::ROTATE_LEFT))).on_hover_text("Restore the original texture").clicked() {
+                        action = Some(TexAction::Reset);
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("Scroll to zoom · drag to pan · double-click to fit").small().color(DIM));
+                    });
+                });
+            });
+        if close || resp.should_close() {
+            self.tex_view = None;
+            self.tex_view_handle = None;
+        } else if let Some(a) = action {
+            self.run_tex_action(&name, a);
         }
     }
 
@@ -2241,7 +2421,86 @@ fn addons_ui(ui: &mut egui::Ui, extras: &mut Extras, loose: &[std::path::PathBuf
     changed
 }
 
-/// One dropdown per tuning slot (Stock or a kit part). Returns true when the selection changed.
+/// One pill: `‹ | name  [i/n] | ›`. The arrows step (wrapping), the middle opens a list.
+/// Returns the picked index (0 = stock) when the user changes it.
+fn tuning_stepper(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, text: &str, idx: usize, n: usize, list: impl FnOnce(&mut egui::Ui, &mut Option<usize>)) -> Option<usize> {
+    const H: f32 = 30.0;
+    const ARROW_W: f32 = 30.0;
+    let fitted = idx > 0;
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), H), egui::Sense::hover());
+    let id = ui.make_persistent_id(id);
+    let left = egui::Rect::from_min_size(rect.min, egui::vec2(ARROW_W, H));
+    let right = egui::Rect::from_min_size(egui::pos2(rect.right() - ARROW_W, rect.top()), egui::vec2(ARROW_W, H));
+    let mid = egui::Rect::from_min_max(egui::pos2(left.right(), rect.top()), egui::pos2(right.left(), rect.bottom()));
+    let l = ui.interact(left, id.with("l"), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let r = ui.interact(right, id.with("r"), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let m = ui.interact(mid, id.with("m"), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&m));
+
+    let p = ui.painter();
+    // Body: one pill, a soft accent edge when a part is fitted.
+    let hm = anim_t(ui, id.with("hm"), m.hovered() || open, 0.12);
+    let fit_t = anim_t(ui, id.with("fit"), fitted, 0.2);
+    p.rect_filled(rect, H / 2.0, mix(BG2, BG3, hm * 0.6));
+    p.rect_stroke(rect, H / 2.0, egui::Stroke::new(1.0, mix(LINE, ACCENT.gamma_multiply(0.55), fit_t)), egui::StrokeKind::Inside);
+
+    // Arrow halves: own hover fill clipped to the pill's rounded ends.
+    for (resp, zone, icon, round) in [(&l, left, ic::CHEVRON_LEFT, true), (&r, right, ic::CHEVRON_RIGHT, false)] {
+        let h = anim_t(ui, resp.id.with("h"), resp.hovered(), 0.12);
+        let d = anim_t(ui, resp.id.with("d"), resp.is_pointer_button_down_on(), 0.07);
+        if h > 0.01 {
+            let cr = if round {
+                egui::CornerRadius { nw: (H / 2.0) as u8, sw: (H / 2.0) as u8, ne: 0, se: 0 }
+            } else {
+                egui::CornerRadius { ne: (H / 2.0) as u8, se: (H / 2.0) as u8, nw: 0, sw: 0 }
+            };
+            p.rect_filled(zone.shrink(1.0), cr, BG3.gamma_multiply(h));
+        }
+        let nudge = if round { -d * 1.5 } else { d * 1.5 };
+        let col = mix(DIM, Color32::WHITE, h);
+        p.text(zone.center() + egui::vec2(nudge, 0.0), egui::Align2::CENTER_CENTER, icon, egui::FontId::proportional(11.0), col);
+    }
+    // Hairline dividers between arrows and the name.
+    for x in [left.right(), right.left()] {
+        p.line_segment([egui::pos2(x, rect.top() + 8.0), egui::pos2(x, rect.bottom() - 8.0)], egui::Stroke::new(1.0, LINE));
+    }
+
+    // Counter badge (right of the name), then the name, truncated to fit.
+    let badge_txt = format!("{idx}/{n}");
+    let badge_g = p.layout_no_wrap(badge_txt, egui::FontId::monospace(11.0), mix(DIM, ACCENT, fit_t));
+    let badge = egui::Rect::from_min_size(egui::pos2(mid.right() - 10.0 - badge_g.size().x - 14.0, mid.center().y - 9.0), egui::vec2(badge_g.size().x + 14.0, 18.0));
+    p.rect_filled(badge, 9.0, mix(BG1, ACCENT.gamma_multiply(0.14), fit_t));
+    p.galley(badge.center() - badge_g.size() / 2.0, badge_g, Color32::WHITE);
+
+    let name_w = (badge.left() - mid.left() - 20.0).max(10.0);
+    let mut job = egui::text::LayoutJob::single_section(text.to_string(), egui::TextFormat::simple(egui::FontId::proportional(13.0), mix(TEXT, ACCENT, fit_t)));
+    job.wrap = egui::text::TextWrapping { max_width: name_w, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+    let name_g = ui.fonts_mut(|f| f.layout_job(job));
+    p.galley(egui::pos2(mid.left() + 12.0, mid.center().y - name_g.size().y / 2.0), name_g, Color32::WHITE);
+
+    let mut pick = None;
+    if n > 0 {
+        if l.clicked() {
+            pick = Some((idx + n) % (n + 1));
+        }
+        if r.clicked() {
+            pick = Some((idx + 1) % (n + 1));
+        }
+    }
+    egui::Popup::from_toggle_button_response(&m)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+        .align(egui::RectAlign::BOTTOM_START)
+        .gap(6.0)
+        .width(rect.width())
+        .frame(egui::Frame::NONE.fill(BG1).stroke(egui::Stroke::new(1.0, LINE)).corner_radius(12).inner_margin(egui::Margin::same(6)))
+        .show(|ui| {
+            ui.set_min_width(rect.width() - 12.0);
+            egui::ScrollArea::vertical().max_height(280.0).show(ui, |ui| list(ui, &mut pick));
+        });
+    pick
+}
+
+/// One stepper per tuning slot (Stock or a kit part). Returns true when the selection changed.
 fn tuning_ui(ui: &mut egui::Ui, scene: &Scene, tuning: &mut BTreeMap<String, String>) -> bool {
     let mut changed = false;
     // Slots in kit order.
@@ -2268,29 +2527,36 @@ fn tuning_ui(ui: &mut egui::Ui, scene: &Scene, tuning: &mut BTreeMap<String, Str
     for slot in slots {
         field_row(ui, &slot_label(slot), |ui| {
             let current = tuning.get(slot).cloned();
-            let text = current.as_ref().and_then(|c| scene.mods.iter().find(|m| &m.model == c)).map(pretty).unwrap_or_else(|| stock.into());
-            let fitted = current.is_some();
-            egui::ComboBox::from_id_salt(("tune", slot))
-                .selected_text(RichText::new(text).color(if fitted { ACCENT } else { TEXT }))
-                .width(ui.available_width())
-                .show_ui(ui, |ui| {
-                    if ui.selectable_label(current.is_none(), stock).clicked() && current.is_some() {
-                        tuning.remove(slot);
-                        changed = true;
+            // 0 = stock, 1..=n = kit parts in order; arrows wrap around (GTA-style).
+            let options: Vec<&rpf2glb::modkit::ModPart> = scene.mods.iter().filter(|m| m.kind == slot).collect();
+            let n = options.len();
+            let idx = current.as_deref().and_then(|c| options.iter().position(|m| m.model == c)).map(|i| i + 1).unwrap_or(0);
+            let text = if idx == 0 { stock.to_string() } else { pretty(options[idx - 1]) };
+            let hover_of = |m: &rpf2glb::modkit::ModPart| match scene.kind {
+                AssetKind::Vehicle => format!("{}  ·  attaches to {}  ·  hides {:?}", m.model, m.bone, m.turn_off_bones),
+                AssetKind::Weapon => format!("{}  ·  attaches to {}", m.model, m.bone),
+                AssetKind::Ped => m.model.clone(),
+            };
+            match tuning_stepper(ui, ("tune", slot), &text, idx, n, |ui, pick| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                if ui.selectable_label(idx == 0, stock).clicked() {
+                    *pick = Some(0);
+                }
+                for (i, m) in options.iter().enumerate() {
+                    if ui.selectable_label(idx == i + 1, pretty(m)).on_hover_text(hover_of(m)).clicked() {
+                        *pick = Some(i + 1);
                     }
-                    for m in scene.mods.iter().filter(|m| m.kind == slot) {
-                        let sel = current.as_deref() == Some(m.model.as_str());
-                        let hover = match scene.kind {
-                            AssetKind::Vehicle => format!("{}  ·  attaches to {}  ·  hides {:?}", m.model, m.bone, m.turn_off_bones),
-                            AssetKind::Weapon => format!("{}  ·  attaches to {}", m.model, m.bone),
-                            AssetKind::Ped => m.model.clone(),
-                        };
-                        if ui.selectable_label(sel, pretty(m)).on_hover_text(hover).clicked() && !sel {
-                            tuning.insert(slot.to_string(), m.model.clone());
-                            changed = true;
-                        }
-                    }
-                });
+                }
+            }) {
+                Some(i) if i != idx => {
+                    match i {
+                        0 => tuning.remove(slot),
+                        i => tuning.insert(slot.to_string(), options[i - 1].model.clone()),
+                    };
+                    changed = true;
+                }
+                _ => {}
+            }
         });
     }
     ui.horizontal(|ui| {
@@ -2447,6 +2713,7 @@ impl eframe::App for App {
         self.poll();
         self.draw_toasts(ui.ctx());
         self.handle_drops(ui.ctx());
+        self.texture_viewer(ui.ctx());
         self.hover_groups.clear();
         self.hover_parts.clear();
         if let Some((_, t0, _)) = &self.locate {

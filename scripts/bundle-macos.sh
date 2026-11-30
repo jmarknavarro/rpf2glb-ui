@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build RPF2GLB.app (icon, name, version and copyright in Finder, Dock and About).
-# Usage: scripts/bundle-macos.sh   ->  target/RPF2GLB.app
+# Usage: scripts/bundle-macos.sh [arm64|x86_64]   ->  target/macos-<arch>/RPF2GLB.app
+#   default arch: this Mac's (Apple Silicon can cross-build Intel; needs
+#   `rustup target add x86_64-apple-darwin`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -8,10 +10,18 @@ NAME="RPF2GLB"
 BUNDLE_ID="com.johnmarknavarro.rpf2glb"
 VERSION="$(grep -m1 '^version' Cargo.toml | sed -E 's/version *= *"([^"]+)"/\1/')"
 COPYRIGHT="© 2026 John Mark Navarro · MIT License"
-APP="target/${NAME}.app"
+ARCH="${1:-$(uname -m)}"
+case "$ARCH" in
+  arm64|aarch64) ARCH=arm64; TRIPLE=aarch64-apple-darwin ;;
+  x86_64|intel)  ARCH=x86_64; TRIPLE=x86_64-apple-darwin ;;
+  *) echo "✗ unknown arch: $ARCH (use arm64 or x86_64)"; exit 1 ;;
+esac
+APP="target/macos-${ARCH}/${NAME}.app"
+# Match LSMinimumSystemVersion below so the binary runs on every macOS the bundle claims.
+export MACOSX_DEPLOYMENT_TARGET=11.0
 
-echo "▸ building release binary"
-cargo build --release --bin "$NAME"
+echo "▸ building release binary (${ARCH})"
+cargo build --release --bin "$NAME" --target "$TRIPLE"
 
 echo "▸ rendering icon"
 [ -f assets/icon.png ] || cargo run --release --example make_icon
@@ -25,7 +35,7 @@ done
 echo "▸ assembling ${APP}"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "target/release/${NAME}" "$APP/Contents/MacOS/${NAME}"
+cp "target/${TRIPLE}/release/${NAME}" "$APP/Contents/MacOS/${NAME}"
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/${NAME}.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -54,4 +64,4 @@ plutil -lint "$APP/Contents/Info.plist" >/dev/null
 echo "▸ ad-hoc signing"
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1
 
-echo "✓ ${APP}  (v${VERSION})"
+echo "✓ ${APP}  (v${VERSION}, $(lipo -archs "$APP/Contents/MacOS/${NAME}"))"

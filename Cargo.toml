@@ -1,6 +1,6 @@
 [package]
 name = "rpf2glb-ui"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 authors = ["John Mark Navarro"]
 description = "RPF2GLB: standalone GTA V dlc.rpf vehicle (.yft/.ytd) viewer and glTF 2.0 (.glb) exporter"
