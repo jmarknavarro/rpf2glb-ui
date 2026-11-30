@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Cross-build RPF2GLB.exe (x86_64 Windows) from macOS or Linux.
 # Needs: rustup target add x86_64-pc-windows-gnu  and  mingw-w64 (brew install mingw-w64).
-# Usage: scripts/build-windows.sh   ->  target/windows/RPF2GLB.exe
+# Usage: scripts/build-windows.sh   ->  releases/v<version>/RPF2GLB-<version>-windows-x64.exe
+#   and refreshes releases/v<version>/SHA256SUMS.txt. releases/ is git-ignored and survives cargo clean.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,6 +26,11 @@ if x86_64-w64-mingw32-objdump -p "$EXE" | grep -qiE "DLL Name: (libstdc|libgcc|l
   echo "✗ $EXE still depends on MinGW runtime DLLs" >&2
   exit 1
 fi
-mkdir -p target/windows
-cp "$EXE" target/windows/RPF2GLB.exe
-echo "✓ target/windows/RPF2GLB.exe ($(du -h target/windows/RPF2GLB.exe | cut -f1))"
+VERSION="$(grep -m1 '^version' Cargo.toml | sed -E 's/version *= *"([^"]+)"/\1/')"
+OUT="releases/v${VERSION}"
+DEST="${OUT}/RPF2GLB-${VERSION}-windows-x64.exe"
+mkdir -p "$OUT"
+cp "$EXE" "$DEST"
+echo "✓ ${DEST} ($(du -h "$DEST" | cut -f1))"
+
+scripts/checksums.sh "$OUT"

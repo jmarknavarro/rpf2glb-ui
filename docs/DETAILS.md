@@ -102,8 +102,9 @@ cargo run --release -- demo/dlc.rpf
 Package a proper `RPF2GLB.app`, with an icon, name, version and copyright in Finder, the Dock and **About RPF2GLB**:
 
 ```sh
-scripts/bundle-macos.sh      # -> target/RPF2GLB.app
-open target/RPF2GLB.app      # or drag it into /Applications
+scripts/bundle-macos.sh            # -> target/macos-<arch>/RPF2GLB.app (arm64 or x86_64; default: this Mac)
+open target/macos-arm64/RPF2GLB.app
+scripts/make-dmg-macos.sh          # -> releases/v<version>/RPF2GLB-<version>-macos-{arm64,x86_64}.dmg
 ```
 
 The script builds a release binary, generates the `.icns` from `assets/icon.png` with macOS's `sips`/`iconutil`, writes `Info.plist`, and ad-hoc signs the bundle.
@@ -112,10 +113,14 @@ The script builds a release binary, generates the `.icns` from `assets/icon.png`
 
 ```sh
 brew install mingw-w64           # once (Linux: your distro's mingw-w64 package)
-scripts/build-windows.sh         # -> target/windows/RPF2GLB.exe
+scripts/build-windows.sh         # -> releases/v<version>/RPF2GLB-<version>-windows-x64.exe
 ```
 
 A single self-contained 64-bit `.exe` for Windows 10/11: the C++ runtime is linked statically, so no extra DLLs ship with it. Settings live in `.cargo/config.toml`.
+
+### Release files
+
+Release builds go to `releases/v<version>/` (git-ignored, outside `target/`, so `cargo clean` never deletes them). Each build script refreshes `SHA256SUMS.txt` there; run `scripts/checksums.sh releases/v<version>` to regenerate it by hand. Upload the folder's contents to the GitHub release.
 
 ### Headless conversion
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Build a drag-to-install DMG: RPF2GLB.app + Applications shortcut on a styled background.
 # Usage: scripts/make-dmg-macos.sh [arm64] [x86_64]
-#   ->  target/RPF2GLB-<version>-macos-arm64.dmg (Apple Silicon)
-#       target/RPF2GLB-<version>-macos-x86_64.dmg (Intel)
+#   ->  releases/v<version>/RPF2GLB-<version>-macos-arm64.dmg (Apple Silicon)
+#       releases/v<version>/RPF2GLB-<version>-macos-x86_64.dmg (Intel)
+#   and refreshes releases/v<version>/SHA256SUMS.txt. releases/ is git-ignored and survives cargo clean.
 #   No args builds both. SKIP_BUILD=1 reuses existing target/macos-<arch>/RPF2GLB.app.
 #
 # The Finder layout (background, icon size and positions) is written straight into the
@@ -14,6 +15,8 @@ cd "$(dirname "$0")/.."
 NAME="RPF2GLB"
 VERSION="$(grep -m1 '^version' Cargo.toml | sed -E 's/version *= *"([^"]+)"/\1/')"
 VOL="${NAME} ${VERSION}"
+OUT="releases/v${VERSION}"
+mkdir -p "$OUT"
 BG="assets/dmg-background.tiff"   # 660x400 (+@2x); keep in sync with window_rect below
 VENV="target/.dmgbuild-venv"
 ARCHES="${*:-arm64 x86_64}"
@@ -29,7 +32,7 @@ trap 'rm -f "$SETTINGS"' EXIT
 
 for ARCH in $ARCHES; do
   APP="target/macos-${ARCH}/${NAME}.app"
-  DMG="target/${NAME}-${VERSION}-macos-${ARCH}.dmg"
+  DMG="${OUT}/${NAME}-${VERSION}-macos-${ARCH}.dmg"
   [ "${SKIP_BUILD:-0}" = 1 ] || scripts/bundle-macos.sh "$ARCH"
   [ -d "$APP" ] || { echo "✗ $APP not found"; exit 1; }
 
@@ -60,3 +63,5 @@ PY
   codesign --force --sign - "$DMG" >/dev/null 2>&1 || true
   echo "✓ ${DMG}  ($(du -h "$DMG" | cut -f1 | xargs))"
 done
+
+scripts/checksums.sh "$OUT"
